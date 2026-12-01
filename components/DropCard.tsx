@@ -291,11 +291,31 @@ export function DropCard({
                 <button
                   type="button"
                   onClick={handleDownload}
-                  aria-label={`Download file "${itemDescriptor}"`}
-                  title="Download"
-                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  aria-label={
+                    downloadLabel === 'Failed'
+                      ? `Download failed for "${itemDescriptor}"`
+                      : downloadLabel
+                        ? `Downloading file "${itemDescriptor}"`
+                        : `Download file "${itemDescriptor}"`
+                  }
+                  aria-busy={downloadLabel === '…' || undefined}
+                  title={
+                    downloadLabel === 'Failed'
+                      ? 'Download failed'
+                      : downloadLabel
+                        ? 'Downloading…'
+                        : 'Download'
+                  }
+                  className={`h-9 sm:h-8 rounded-input active:translate-y-px transition-colors flex items-center justify-center cursor-pointer whitespace-nowrap ${
+                    downloadLabel
+                      ? `px-2 gap-1.5 text-xs font-medium bg-paper-2 ${
+                          downloadLabel === 'Failed' ? 'text-error' : 'text-ink'
+                        }`
+                      : 'w-9 sm:w-8 text-muted hover:text-ink hover:bg-paper-2 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                  }`}
                 >
-                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {downloadLabel && <span>{downloadLabel}</span>}
                 </button>
               </>
             ) : (

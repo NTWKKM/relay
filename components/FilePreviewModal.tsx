@@ -66,6 +66,13 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
   const itemIsLocalOnly = item?.isLocalOnly;
   const itemCreatedAtMs = item?.createdAtMs ?? 0;
 
+  // Reset video playback error when the preview closes or switches to a new item
+  useEffect(() => {
+    return () => {
+      setVideoPlaybackError(null);
+    };
+  }, [isOpen, itemId]);
+
   // Determine whether we need to fetch bytes asynchronously (cloud chunks or local file blob for HTML)
   const needsAsyncVideo = Boolean(
     itemId && previewKind === 'video' && !itemDownloadUrl && typeof itemChunkCount === 'number'
@@ -301,6 +308,8 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
               <button
                 type="button"
                 onClick={handleDownload}
+                aria-label={activeDownloadError ? undefined : 'Download'}
+                title={activeDownloadError ? undefined : 'Download'}
                 className="coral-btn-ink h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {activeDownloadError ? (
