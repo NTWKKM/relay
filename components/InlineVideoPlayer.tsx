@@ -15,10 +15,14 @@ type PlayerStatus = 'idle' | 'loading' | 'playing' | 'load-error' | 'decode-erro
 
 export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerProps) {
   const [status, setStatus] = useState<PlayerStatus>('idle');
+  const [loadingSignal, setLoadingSignal] = useState(pauseSignal);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+
+  const effectiveStatus: PlayerStatus =
+    status === 'loading' && loadingSignal !== pauseSignal ? 'idle' : status;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -35,9 +39,11 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
     };
   }, [objectUrl]);
 
-  // Pause inline playback when parent opens theater modal
+  // Pause inline playback and invalidate any pending load when parent opens theater modal
   useEffect(() => {
-    if (pauseSignal > 0 && videoRef.current && !videoRef.current.paused) {
+    if (pauseSignal <= 0) return;
+    requestIdRef.current += 1;
+    if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause();
     }
   }, [pauseSignal]);
@@ -46,7 +52,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
 
   // Trigger playback as soon as the video element mounts in playing state
   useEffect(() => {
-    if (status !== 'playing' || !videoSrc || !videoRef.current) return;
+    if (effectiveStatus !== 'playing' || !videoSrc || !videoRef.current) return;
     const playPromise = videoRef.current.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
@@ -54,10 +60,10 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
         // native controls remain visible so the user can still start playback.
       });
     }
-  }, [status, videoSrc]);
+  }, [effectiveStatus, videoSrc]);
 
   async function handleStartPlayback() {
-    if (status === 'loading') return;
+    if (effectiveStatus === 'loading') return;
 
     if (item.downloadUrl || objectUrl) {
       setStatus('playing');
@@ -70,6 +76,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
     }
 
     const reqId = ++requestIdRef.current;
+    setLoadingSignal(pauseSignal);
     setStatus('loading');
 
     try {
@@ -91,7 +98,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
       data-testid="inline-video-player"
       className="relative w-full aspect-video max-h-[420px] rounded-input overflow-hidden border border-rule bg-black select-none"
     >
-      {status === 'playing' && videoSrc ? (
+      {effectiveStatus === 'playing' && videoSrc ? (
         <video
           ref={videoRef}
           key={videoSrc}
@@ -106,7 +113,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
           onError={() => setStatus('decode-error')}
           className="w-full h-full object-contain bg-black"
         />
-      ) : status === 'loading' ? (
+      ) : effectiveStatus === 'loading' ? (
         <div className="relative w-full h-full flex flex-col items-center justify-center gap-2.5 text-white">
           {item.previewDataUrl && (
             <img
@@ -121,7 +128,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
             <span className="text-xs font-medium text-white/90">Loading video…</span>
           </div>
         </div>
-      ) : status === 'load-error' ? (
+      ) : effectiveStatus === 'load-error' ? (
         <div className="w-full h-full flex flex-col items-center justify-center gap-3 px-6 text-center text-white/90 bg-neutral-950">
           <AlertCircle className="w-6 h-6 text-error" aria-hidden="true" />
           <p className="text-xs sm:text-sm max-w-xs">
@@ -136,7 +143,7 @@ export function InlineVideoPlayer({ item, pauseSignal = 0 }: InlineVideoPlayerPr
             <span>Retry</span>
           </button>
         </div>
-      ) : status === 'decode-error' ? (
+      ) : effectiveStatus === 'decode-error' ? (
         <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 px-6 text-center text-white/90 bg-neutral-950">
           <AlertCircle className="w-6 h-6 text-error" aria-hidden="true" />
           <p className="text-xs sm:text-sm max-w-sm">

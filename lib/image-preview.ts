@@ -64,7 +64,7 @@ export async function createVideoPreviewDataUrl(file: Blob): Promise<string | nu
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
-  video.preload = 'metadata';
+  video.preload = 'auto';
 
   try {
     const loaded = await new Promise<boolean>((resolve) => {
