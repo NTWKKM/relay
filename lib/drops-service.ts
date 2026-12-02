@@ -23,6 +23,7 @@ import {
   estimateDropStorageBytes,
   formatBytes,
   generateDropId,
+  isVideoFile,
   looksLikeCode,
   MAX_FILE_SIZE_BYTES,
   MAX_STORAGE_COUNTER_DELTA_BYTES,
@@ -30,7 +31,7 @@ import {
   sanitizeFileName,
   splitIntoChunkRanges,
 } from './drop-utils';
-import { createImagePreviewDataUrl } from './image-preview';
+import { createImagePreviewDataUrl, createVideoPreviewDataUrl } from './image-preview';
 import type { DropItem } from './types';
 
 const DROPS_COLLECTION = 'drops';
@@ -293,7 +294,12 @@ export async function uploadCloudFileDrop(
 
   try {
     // Build the inline thumbnail first so a decode failure never leaves orphaned chunks
-    const previewDataUrl = isImage ? await createImagePreviewDataUrl(file) : null;
+    const isVideo = !isImage && isVideoFile(safeName, contentType);
+    const previewDataUrl = isImage
+      ? await createImagePreviewDataUrl(file)
+      : isVideo
+        ? await createVideoPreviewDataUrl(file)
+        : null;
     reportProgress(0);
 
     // 1) Chunks first (raw Bytes, no base64 inflation) ...

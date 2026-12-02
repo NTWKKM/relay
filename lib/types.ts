@@ -16,7 +16,7 @@ export interface DropItem {
   downloadUrl?: string;
   /** Number of Bytes chunk documents under drops/{id}/chunks (cloud files/images). */
   chunkCount?: number;
-  /** Small inline JPEG data URL (images only) so the feed renders without loading chunks. */
+  /** Small inline JPEG data URL (images & video posters) so the feed renders without loading chunks. */
   previewDataUrl?: string;
   isCode?: boolean;
   /** Cloud only: true when this drop's bytes are recorded in /stats/storage (absent on legacy drops). */
