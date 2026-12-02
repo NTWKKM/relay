@@ -14,10 +14,12 @@ import {
   FileSpreadsheet,
   FileText,
   FileVideo,
+  Maximize2,
   Play,
   QrCode,
   Trash2,
 } from 'lucide-react';
+import { InlineVideoPlayer } from './InlineVideoPlayer';
 import {
   copyImageToClipboard,
   copyTextToClipboard,
@@ -88,6 +90,7 @@ export function DropCard({
   const [downloadLabel, setDownloadLabel] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [imgBroken, setImgBroken] = useState(false);
+  const [videoPauseSignal, setVideoPauseSignal] = useState(0);
   const [mountedAt] = useState(() => performance.now());
 
   const isCode = item.isCode ?? looksLikeCode(item.content);
@@ -272,20 +275,50 @@ export function DropCard({
           )}
 
           {item.type === 'file' && canDownload && (
-            previewKind ? (
+            previewKind === 'video' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoPauseSignal((n) => n + 1);
+                    onOpenPreview(item);
+                  }}
+                  aria-label={`Open video "${itemDescriptor}" in theater view`}
+                  title="Theater view"
+                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                >
+                  <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  aria-label={
+                    downloadLabel === 'Failed'
+                      ? `Download failed for "${itemDescriptor}"`
+                      : downloadLabel
+                        ? `Downloading file "${itemDescriptor}"`
+                        : `Download file "${itemDescriptor}"`
+                  }
+                  aria-busy={downloadLabel === '…' || undefined}
+                  className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className={downloadLabel === 'Failed' ? 'text-error' : ''}>
+                    {downloadLabel || 'Download'}
+                  </span>
+                </button>
+              </>
+            ) : previewKind === 'html' ? (
               <>
                 <button
                   type="button"
                   onClick={() => onOpenPreview(item)}
-                  aria-label={
-                    previewKind === 'video'
-                      ? `Play video "${itemDescriptor}"`
-                      : `Preview HTML "${itemDescriptor}"`
-                  }
+                  aria-label={`Preview HTML "${itemDescriptor}"`}
                   className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{previewKind === 'video' ? 'Play' : 'Preview'}</span>
+                  <span>Preview</span>
                 </button>
 
                 <button
@@ -423,15 +456,20 @@ export function DropCard({
       )}
 
       {item.type === 'file' &&
-        (previewKind ? (
+        (previewKind === 'video' && canDownload ? (
+          <div className="space-y-2">
+            <InlineVideoPlayer item={item} pauseSignal={videoPauseSignal} />
+            {item.fileName && (
+              <p className="text-xs text-muted truncate">
+                {item.fileName}
+              </p>
+            )}
+          </div>
+        ) : previewKind === 'html' ? (
           <button
             type="button"
             onClick={() => onOpenPreview(item)}
-            aria-label={
-              previewKind === 'video'
-                ? `Play video "${item.fileName || 'Untitled file'}"`
-                : `Preview HTML "${item.fileName || 'Untitled file'}"`
-            }
+            aria-label={`Preview HTML "${item.fileName || 'Untitled file'}"`}
             className="w-full flex items-center gap-3.5 rounded-input p-1.5 -m-1.5 text-left hover:bg-paper-2/70 active:translate-y-px transition-colors cursor-pointer"
           >
             <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
