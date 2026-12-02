@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -50,6 +50,8 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
   const [reloadTick, setReloadTick] = useState(0);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ itemId: string; text: string } | null>(null);
+  const previewTabRef = useRef<HTMLButtonElement>(null);
+  const codeTabRef = useRef<HTMLButtonElement>(null);
 
   const previewKind = item ? getDropPreviewKind(item) : null;
   const isOpen = Boolean(item && previewKind);
@@ -202,6 +204,19 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
     }
   }
 
+  function handleTabKeyDown(
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    current: HtmlViewMode
+  ) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    if (current === 'preview') {
+      codeTabRef.current?.focus();
+    } else {
+      previewTabRef.current?.focus();
+    }
+  }
+
   const modalTitle =
     item?.fileName || (previewKind === 'video' ? 'Video' : 'HTML');
 
@@ -245,10 +260,13 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                     className="inline-flex items-center rounded-input coral-groove p-0.5"
                   >
                     <button
+                      ref={previewTabRef}
                       type="button"
                       role="tab"
                       aria-selected={htmlViewMode === 'preview'}
+                      tabIndex={htmlViewMode === 'preview' ? 0 : -1}
                       onClick={() => setHtmlViewState({ itemId: item.id, mode: 'preview' })}
+                      onKeyDown={(e) => handleTabKeyDown(e, 'preview')}
                       className={`h-8 px-2.5 rounded-[calc(var(--radius-input)-2px)] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                         htmlViewMode === 'preview'
                           ? 'bg-cotton text-ink shadow-card'
@@ -259,10 +277,13 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                       <span>Preview</span>
                     </button>
                     <button
+                      ref={codeTabRef}
                       type="button"
                       role="tab"
                       aria-selected={htmlViewMode === 'code'}
+                      tabIndex={htmlViewMode === 'code' ? 0 : -1}
                       onClick={() => setHtmlViewState({ itemId: item.id, mode: 'code' })}
+                      onKeyDown={(e) => handleTabKeyDown(e, 'code')}
                       className={`h-8 px-2.5 rounded-[calc(var(--radius-input)-2px)] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                         htmlViewMode === 'code'
                           ? 'bg-cotton text-ink shadow-card'
@@ -321,6 +342,9 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                   {activeDownloadError || 'Download'}
                 </span>
               </button>
+              <span role="status" aria-atomic="true" className="sr-only">
+                {activeDownloadError ?? ''}
+              </span>
 
               <button
                 type="button"
