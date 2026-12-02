@@ -13,6 +13,8 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  FileVideo,
+  Play,
   QrCode,
   Trash2,
 } from 'lucide-react';
@@ -25,7 +27,9 @@ import {
   formatBytes,
   formatFileTypeLabel,
   formatRelativeTime,
+  getDropPreviewKind,
   hasFileData,
+  isVideoFile,
   looksLikeCode,
   parseTextSegments,
 } from '@/lib/drop-utils';
@@ -42,11 +46,15 @@ interface DropCardProps {
   onToggleCode: (item: DropItem, nextIsCode: boolean) => Promise<void>;
   onOpenQr: (item: DropItem) => void;
   onOpenImage: (item: DropItem) => void;
+  onOpenPreview: (item: DropItem) => void;
 }
 
 function FileTypeIcon({ fileName, mimeType }: { fileName?: string; mimeType?: string }) {
   const lower = (fileName || '').toLowerCase();
   const mime = (mimeType || '').toLowerCase();
+  if (isVideoFile(fileName, mimeType)) {
+    return <FileVideo className="w-4 h-4" aria-hidden="true" />;
+  }
   if (mime.includes('zip') || mime.includes('tar') || /\.(zip|rar|7z|tar|gz)$/.test(lower)) {
     return <FileArchive className="w-4 h-4" aria-hidden="true" />;
   }
@@ -56,7 +64,8 @@ function FileTypeIcon({ fileName, mimeType }: { fileName?: string; mimeType?: st
   if (
     mime.includes('json') ||
     mime.includes('javascript') ||
-    /\.(ts|tsx|js|jsx|py|json|yml|yaml|sql|sh|html|css|md)$/.test(lower)
+    mime.includes('html') ||
+    /\.(ts|tsx|js|jsx|py|json|yml|yaml|sql|sh|html|htm|css|md)$/.test(lower)
   ) {
     return <FileCode className="w-4 h-4" aria-hidden="true" />;
   }
@@ -72,6 +81,7 @@ export function DropCard({
   onToggleCode,
   onOpenQr,
   onOpenImage,
+  onOpenPreview,
 }: DropCardProps) {
   const prefersReducedMotion = useReducedMotion();
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
@@ -83,6 +93,7 @@ export function DropCard({
   const isCode = item.isCode ?? looksLikeCode(item.content);
   const itemDescriptor = item.fileName || item.content.slice(0, 32) || item.id;
   const canDownload = hasFileData(item);
+  const previewKind = getDropPreviewKind(item);
   const imageSrc = item.downloadUrl ?? item.previewDataUrl;
   const fileExt = item.type === 'file' ? formatFileTypeLabel(item.fileName, item.mimeType) : null;
 
@@ -181,6 +192,18 @@ export function DropCard({
         <div className="flex items-center gap-1 shrink-0">
           {item.type === 'text' && (
             <>
+              {previewKind === 'html' && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPreview(item)}
+                  aria-label={`Preview HTML "${itemDescriptor}"`}
+                  title="Preview HTML"
+                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                >
+                  <Play className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onToggleCode(item, !isCode)}
@@ -249,15 +272,63 @@ export function DropCard({
           )}
 
           {item.type === 'file' && canDownload && (
-            <button
-              type="button"
-              onClick={handleDownload}
-              aria-label={`Download file "${itemDescriptor}"`}
-              className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{downloadLabel || 'Download'}</span>
-            </button>
+            previewKind ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenPreview(item)}
+                  aria-label={
+                    previewKind === 'video'
+                      ? `Play video "${itemDescriptor}"`
+                      : `Preview HTML "${itemDescriptor}"`
+                  }
+                  className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{previewKind === 'video' ? 'Play' : 'Preview'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  aria-label={
+                    downloadLabel === 'Failed'
+                      ? `Download failed for "${itemDescriptor}"`
+                      : downloadLabel
+                        ? `Downloading file "${itemDescriptor}"`
+                        : `Download file "${itemDescriptor}"`
+                  }
+                  aria-busy={downloadLabel === '…' || undefined}
+                  title={
+                    downloadLabel === 'Failed'
+                      ? 'Download failed'
+                      : downloadLabel
+                        ? 'Downloading…'
+                        : 'Download'
+                  }
+                  className={`h-9 sm:h-8 rounded-input active:translate-y-px transition-colors flex items-center justify-center cursor-pointer whitespace-nowrap ${
+                    downloadLabel
+                      ? `px-2 gap-1.5 text-xs font-medium bg-paper-2 ${
+                          downloadLabel === 'Failed' ? 'text-error' : 'text-ink'
+                        }`
+                      : 'w-9 sm:w-8 text-muted hover:text-ink hover:bg-paper-2 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                  }`}
+                >
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {downloadLabel && <span>{downloadLabel}</span>}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleDownload}
+                aria-label={`Download file "${itemDescriptor}"`}
+                className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{downloadLabel || 'Download'}</span>
+              </button>
+            )
           )}
 
           <button
@@ -351,16 +422,35 @@ export function DropCard({
         </div>
       )}
 
-      {item.type === 'file' && (
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
-            <FileTypeIcon fileName={item.fileName} mimeType={item.mimeType} />
+      {item.type === 'file' &&
+        (previewKind ? (
+          <button
+            type="button"
+            onClick={() => onOpenPreview(item)}
+            aria-label={
+              previewKind === 'video'
+                ? `Play video "${item.fileName || 'Untitled file'}"`
+                : `Preview HTML "${item.fileName || 'Untitled file'}"`
+            }
+            className="w-full flex items-center gap-3.5 rounded-input p-1.5 -m-1.5 text-left hover:bg-paper-2/70 active:translate-y-px transition-colors cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
+              <FileTypeIcon fileName={item.fileName} mimeType={item.mimeType} />
+            </div>
+            <p className="text-sm font-medium text-ink break-words min-w-0">
+              {item.fileName || 'Untitled file'}
+            </p>
+          </button>
+        ) : (
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
+              <FileTypeIcon fileName={item.fileName} mimeType={item.mimeType} />
+            </div>
+            <p className="text-sm font-medium text-ink break-words min-w-0">
+              {item.fileName || 'Untitled file'}
+            </p>
           </div>
-          <p className="text-sm font-medium text-ink break-words min-w-0">
-            {item.fileName || 'Untitled file'}
-          </p>
-        </div>
-      )}
+        ))}
     </motion.article>
   );
 }

@@ -36,6 +36,7 @@
   --color-print: oklch(23% 0.012 38);
   --color-board: oklch(22% 0.011 40);
   --color-board-type: oklch(96.5% 0.006 70);
+  --color-sandbox-canvas: oklch(99.5% 0.002 80);
   --color-paid: oklch(55.5% 0.15 33);
   /* Water, daylight on paper: clear teal-grey, warm sun glint, Coral's own shade */
   --color-water-sky: oklch(88% 0.035 220);

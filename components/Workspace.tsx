@@ -27,6 +27,7 @@ import { useAuthUser } from './AuthGuard';
 import { useMaterialTheme } from './ThemeProvider';
 import { DropComposer } from './DropComposer';
 import { DropCard } from './DropCard';
+import { FilePreviewModal } from './FilePreviewModal';
 import { ImageLightbox } from './ImageLightbox';
 import { QrModal, type QrModalData } from './QrModal';
 import {
@@ -151,6 +152,7 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
   // Native <dialog> modals & native [popover] cleanup menu
   const [qrModal, setQrModal] = useState<QrModalData | null>(null);
   const [lightboxItem, setLightboxItem] = useState<DropItem | null>(null);
+  const [previewItem, setPreviewItem] = useState<DropItem | null>(null);
   const [cleaningUp, setCleaningUp] = useState(false);
   const cleanupPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -771,6 +773,7 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
                       onToggleCode={handleToggleCode}
                       onOpenQr={handleOpenItemQr}
                       onOpenImage={setLightboxItem}
+                      onOpenPreview={setPreviewItem}
                     />
                   ))}
                 </AnimatePresence>
@@ -917,6 +920,14 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
         onClose={() => setLightboxItem(null)}
         onOpenQr={(it) => {
           setLightboxItem(null);
+          handleOpenItemQr(it);
+        }}
+      />
+      <FilePreviewModal
+        item={previewItem}
+        onClose={() => setPreviewItem(null)}
+        onOpenQr={(it) => {
+          setPreviewItem(null);
           handleOpenItemQr(it);
         }}
       />

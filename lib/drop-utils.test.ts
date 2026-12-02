@@ -16,11 +16,15 @@ import {
   formatFileTypeLabel,
   formatRelativeTime,
   generateDropId,
+  getDropPreviewKind,
   getOldDropIds,
   getQrPayload,
+  isHtmlFile,
   isImeComposing,
   isSafeHttpUrl,
+  isVideoFile,
   looksLikeCode,
+  looksLikeHtml,
   parseTextSegments,
   QR_MAX_TEXT_BYTES,
   sanitizeFileName,
@@ -410,5 +414,85 @@ test('estimateDropStorageBytes and computeStorageUsage bound deltas and compute 
   const crit = computeStorageUsage(SPARK_STORAGE_QUOTA_BYTES * 1.2);
   assert.equal(crit.percent, 100);
   assert.equal(crit.level, 'critical');
+});
+
+test('isVideoFile, isHtmlFile, looksLikeHtml, and getDropPreviewKind detect playable video and HTML drops', () => {
+  assert.equal(isVideoFile('clip.mp4', 'video/mp4'), true);
+  assert.equal(isVideoFile('demo.MOV', 'application/octet-stream'), true);
+  assert.equal(isVideoFile('screen.webm', undefined), true);
+  assert.equal(isVideoFile('voice.ogg', 'audio/ogg'), false);
+  assert.equal(isVideoFile('report.pdf', 'application/pdf'), false);
+
+  assert.equal(isHtmlFile('index.html', 'text/html; charset=utf-8'), true);
+  assert.equal(isHtmlFile('page.HTM', 'application/octet-stream'), true);
+  assert.equal(isHtmlFile('doc', 'application/xhtml+xml'), true);
+  assert.equal(isHtmlFile('notes.txt', 'text/plain'), false);
+
+  assert.equal(looksLikeHtml('<!DOCTYPE html><html><body><h1>Hi</h1></body></html>'), true);
+  assert.equal(looksLikeHtml('<div class="card"><p>Hello</p></div>'), true);
+  assert.equal(looksLikeHtml('<style>body{color:red}</style><button>Go</button>'), true);
+  assert.equal(looksLikeHtml('const list: Array<string> = [];'), false);
+  assert.equal(looksLikeHtml('if (a < b && c > d) console.log("ok")'), false);
+  assert.equal(looksLikeHtml('Plain note without tags'), false);
+
+  const now = Date.now();
+  assert.equal(
+    getDropPreviewKind({
+      id: 'v1',
+      ownerId: 'u',
+      type: 'file',
+      content: 'clip.mp4',
+      fileName: 'clip.mp4',
+      mimeType: 'video/mp4',
+      chunkCount: 2,
+      createdAtMs: now,
+    }),
+    'video'
+  );
+  assert.equal(
+    getDropPreviewKind({
+      id: 'v-missing',
+      ownerId: 'u',
+      type: 'file',
+      content: 'clip.mp4',
+      fileName: 'clip.mp4',
+      mimeType: 'video/mp4',
+      createdAtMs: now,
+    }),
+    null
+  );
+  assert.equal(
+    getDropPreviewKind({
+      id: 'h1',
+      ownerId: 'u',
+      type: 'file',
+      content: 'demo.html',
+      fileName: 'demo.html',
+      mimeType: 'text/html',
+      downloadUrl: 'data:text/html;base64,PGgxPkhpPC9oMT4=',
+      createdAtMs: now,
+    }),
+    'html'
+  );
+  assert.equal(
+    getDropPreviewKind({
+      id: 't-html',
+      ownerId: 'u',
+      type: 'text',
+      content: '<section><h1>Title</h1></section>',
+      createdAtMs: now,
+    }),
+    'html'
+  );
+  assert.equal(
+    getDropPreviewKind({
+      id: 't-plain',
+      ownerId: 'u',
+      type: 'text',
+      content: 'Just a regular message',
+      createdAtMs: now,
+    }),
+    null
+  );
 });
 

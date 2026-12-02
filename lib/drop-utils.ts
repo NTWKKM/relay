@@ -465,3 +465,52 @@ export function isImeComposing(event: { isComposing?: boolean; keyCode?: number 
   return Boolean(event.isComposing) || event.keyCode === 229;
 }
 
+const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogv|ogg)$/;
+const HTML_EXT_REGEX = /\.(html|htm)$/;
+const HTML_DOC_PATTERN = /^\s*(?:<!doctype\s+html\b|<html[\s>])/i;
+const HTML_STRUCTURAL_TAG_PATTERN =
+  /<(?:head|body|style|script|div|span|section|article|main|header|footer|nav|aside|h[1-6]|p|a|ul|ol|li|table|thead|tbody|tr|td|th|form|input|button|select|textarea|label|canvas|svg|video|audio|img|iframe|template|details|dialog|figure|pre|code|blockquote)\b[^>]*>/i;
+const HTML_CLOSING_OR_VOID_PATTERN =
+  /(?:<\/[a-z][a-z0-9-]*\s*>|<(?:img|input|br|hr|meta|link|source)\b[^>]*\/?>)/i;
+
+/** Returns true when a file drop is a browser-playable video format. */
+export function isVideoFile(fileName?: string, mimeType?: string): boolean {
+  const mime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (mime.startsWith('video/')) return true;
+  if (mime.startsWith('audio/')) return false;
+  const lower = (fileName || '').trim().toLowerCase();
+  return VIDEO_EXT_REGEX.test(lower);
+}
+
+/** Returns true when a file drop is an HTML document (.html / .htm or text/html). */
+export function isHtmlFile(fileName?: string, mimeType?: string): boolean {
+  const mime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (mime === 'text/html' || mime === 'application/xhtml+xml') return true;
+  const lower = (fileName || '').trim().toLowerCase();
+  return HTML_EXT_REGEX.test(lower);
+}
+
+/** Heuristic: returns true when a text drop contains renderable HTML markup. */
+export function looksLikeHtml(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length < 4) return false;
+  if (HTML_DOC_PATTERN.test(trimmed)) return true;
+  return HTML_STRUCTURAL_TAG_PATTERN.test(trimmed) && HTML_CLOSING_OR_VOID_PATTERN.test(trimmed);
+}
+
+export type DropPreviewKind = 'video' | 'html';
+
+/** Returns the interactive preview mode supported for a drop, if any. */
+export function getDropPreviewKind(item: DropItem): DropPreviewKind | null {
+  if (item.type === 'file') {
+    if (!hasFileData(item)) return null;
+    if (isVideoFile(item.fileName, item.mimeType)) return 'video';
+    if (isHtmlFile(item.fileName, item.mimeType)) return 'html';
+    return null;
+  }
+  if (item.type === 'text') {
+    return looksLikeHtml(item.content) ? 'html' : null;
+  }
+  return null;
+}
+
