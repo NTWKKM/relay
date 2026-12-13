@@ -440,7 +440,10 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
 
       const targetIds = new Set(batchItems.map((it) => it.id));
       const next = getLocalDemoSnapshot().filter((it) => !targetIds.has(it.id));
-      saveLocalDemoItems(next);
+      const saved = saveLocalDemoItems(next);
+      if (!saved.ok) {
+        throw new Error(saved.error ?? 'Failed to delete batch.');
+      }
       setSessionLargeLocalItems((prev) => {
         for (const it of prev) {
           if (targetIds.has(it.id)) revokeBlobUrl(it.downloadUrl);

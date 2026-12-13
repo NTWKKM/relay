@@ -155,6 +155,8 @@ export function BatchDropCard({
     try {
       await onDeleteBatch(items);
     } catch {
+      // Preserve error handling without unhandled rejection; state resets in finally.
+    } finally {
       setDeletingBatch(false);
     }
   }

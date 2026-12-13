@@ -207,10 +207,10 @@ test('batchId: valid batchId on create succeeds; invalid batchId on create and m
   await assertSucceeds(updateDoc(doc(db, 'drops', 'drop_batch_ok'), { isCode: true }));
 
   // Invalid batchIds on create are denied
-  await assertFails(atomicCreate(db, 'drop_batch_space', textDrop('a', { batchId: 'batch abc' }), 1, true));
-  await assertFails(atomicCreate(db, 'drop_batch_empty', textDrop('a', { batchId: '' }), 1, true));
-  await assertFails(atomicCreate(db, 'drop_batch_long', textDrop('a', { batchId: 'a'.repeat(129) }), 1, true));
-  await assertFails(atomicCreate(db, 'drop_batch_num', textDrop('a', { batchId: 123 }), 1, true));
+  await assertFails(atomicCreate(db, 'drop_batch_space', textDrop('a', { batchId: 'batch abc' }), 2, true));
+  await assertFails(atomicCreate(db, 'drop_batch_empty', textDrop('a', { batchId: '' }), 2, true));
+  await assertFails(atomicCreate(db, 'drop_batch_long', textDrop('a', { batchId: 'a'.repeat(129) }), 2, true));
+  await assertFails(atomicCreate(db, 'drop_batch_num', textDrop('a', { batchId: 123 }), 2, true));
 
   // Mutating batchId on update is denied (change, remove, or add to existing drop)
   await assertFails(updateDoc(doc(db, 'drops', 'drop_batch_ok'), { batchId: 'batch_other' }));

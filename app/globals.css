@@ -31,24 +31,26 @@
   background-attachment: fixed;
 }
 
-/* Frosted Bento Card Surface */
-.bento-card {
-  background-color: var(--color-cotton);
-  color: var(--color-ink);
-  border: 1px solid var(--color-rule);
-  box-shadow: var(--bento-shadow);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  transition:
-    border-color var(--dur-short) var(--ease-stream),
-    box-shadow var(--dur-short) var(--ease-stream),
-    transform var(--dur-short) var(--ease-stream),
-    background-color var(--dur-short) var(--ease-stream);
-}
+@layer components {
+  /* Frosted Bento Card Surface */
+  .bento-card {
+    background-color: var(--color-cotton);
+    color: var(--color-ink);
+    border: 1px solid var(--color-rule);
+    box-shadow: var(--bento-shadow);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    transition:
+      border-color var(--dur-short) var(--ease-stream),
+      box-shadow var(--dur-short) var(--ease-stream),
+      transform var(--dur-short) var(--ease-stream),
+      background-color var(--dur-short) var(--ease-stream);
+  }
 
-.bento-card-interactive:hover {
-  border-color: var(--color-rule-2);
-  box-shadow: var(--bento-shadow-hover);
+  .bento-card-interactive:hover {
+    border-color: var(--color-rule-2);
+    box-shadow: var(--bento-shadow-hover);
+  }
 }
 
 /* Sticky Frosted Top Bar */

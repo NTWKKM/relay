@@ -59,6 +59,7 @@ export function DropComposer({
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const stagedFilesRef = useRef<StagedFile[]>([]);
+  const allocatedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -76,57 +77,90 @@ export function DropComposer({
   }, [stagedFiles]);
 
   useEffect(() => {
+    const allocatedUrls = allocatedPreviewUrlsRef.current;
     return () => {
-      for (const item of stagedFilesRef.current) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      for (const url of allocatedUrls) {
+        URL.revokeObjectURL(url);
       }
+      allocatedUrls.clear();
     };
   }, []);
 
-  function addFilesToStage(incoming: File[], wasTruncated = false) {
-    if (incoming.length === 0) return;
-    setError(null);
-    let capped = wasTruncated;
-    setStagedFiles((prev) => {
-      const remaining = Math.max(0, MAX_BATCH_FILES - prev.length);
-      if (remaining === 0) {
-        capped = true;
-        return prev;
-      }
+  function revokePreviewUrl(url?: string) {
+    if (!url) return;
+    URL.revokeObjectURL(url);
+    allocatedPreviewUrlsRef.current.delete(url);
+  }
+
+  function addFilesToStage(
+    incoming: File[],
+    options?: { truncated?: boolean; depthLimited?: boolean; readFailed?: boolean }
+  ) {
+    const warnings: string[] = [];
+    let capped = Boolean(options?.truncated);
+
+    if (incoming.length > 0) {
+      const remaining = Math.max(0, MAX_BATCH_FILES - stagedFilesRef.current.length);
       const slice = incoming.slice(0, remaining);
-      if (incoming.length > remaining) capped = true;
-      const added: StagedFile[] = slice.map((file, idx) => ({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${idx}`,
-        file,
-        previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
-        error:
-          file.size > MAX_FILE_SIZE_BYTES
-            ? `Exceeds ${formatBytes(MAX_FILE_SIZE_BYTES)}`
-            : undefined,
-      }));
-      return [...prev, ...added];
-    });
-    if (capped) {
-      setError(`Up to ${MAX_BATCH_FILES} files per batch. Extra files were skipped.`);
+      if (incoming.length > remaining) {
+        capped = true;
+      }
+
+      if (slice.length > 0) {
+        const added: StagedFile[] = slice.map((file, idx) => {
+          const previewUrl = file.type.startsWith('image/')
+            ? URL.createObjectURL(file)
+            : undefined;
+          if (previewUrl) {
+            allocatedPreviewUrlsRef.current.add(previewUrl);
+          }
+          return {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${idx}`,
+            file,
+            previewUrl,
+            error:
+              file.size > MAX_FILE_SIZE_BYTES
+                ? `Exceeds ${formatBytes(MAX_FILE_SIZE_BYTES)}`
+                : undefined,
+          };
+        });
+
+        stagedFilesRef.current = [...stagedFilesRef.current, ...added];
+        setStagedFiles((prev) => {
+          const nextRemaining = Math.max(0, MAX_BATCH_FILES - prev.length);
+          if (nextRemaining === 0) return prev;
+          return [...prev, ...added.slice(0, nextRemaining)];
+        });
+      }
     }
+
+    if (capped) {
+      warnings.push(`Up to ${MAX_BATCH_FILES} files per batch. Extra files were skipped.`);
+    }
+    if (options?.depthLimited) {
+      warnings.push('Some deeply nested folders were skipped.');
+    }
+    if (options?.readFailed) {
+      warnings.push('Some dropped files or folders could not be read.');
+    }
+
+    setError(warnings.length > 0 ? warnings.join(' ') : null);
   }
 
   function removeStagedFile(id: string) {
-    setStagedFiles((prev) => {
-      const target = prev.find((f) => f.id === id);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((f) => f.id !== id);
-    });
+    const target = stagedFilesRef.current.find((f) => f.id === id);
+    revokePreviewUrl(target?.previewUrl);
+    stagedFilesRef.current = stagedFilesRef.current.filter((f) => f.id !== id);
+    setStagedFiles((prev) => prev.filter((f) => f.id !== id));
     setError(null);
   }
 
   function clearStagedFiles() {
-    setStagedFiles((prev) => {
-      for (const item of prev) {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      }
-      return [];
-    });
+    for (const item of stagedFilesRef.current) {
+      revokePreviewUrl(item.previewUrl);
+    }
+    stagedFilesRef.current = [];
+    setStagedFiles([]);
     setError(null);
   }
 
@@ -199,14 +233,11 @@ export function DropComposer({
       if (currentStaged.length > 0) {
         const filesToUpload = currentStaged.map((s) => s.file);
         const sentIds = new Set(currentStaged.map((s) => s.id));
-        setStagedFiles((prev) => {
-          for (const item of prev) {
-            if (sentIds.has(item.id) && item.previewUrl) {
-              URL.revokeObjectURL(item.previewUrl);
-            }
-          }
-          return prev.filter((item) => !sentIds.has(item.id));
-        });
+        for (const item of currentStaged) {
+          revokePreviewUrl(item.previewUrl);
+        }
+        stagedFilesRef.current = stagedFilesRef.current.filter((item) => !sentIds.has(item.id));
+        setStagedFiles((prev) => prev.filter((item) => !sentIds.has(item.id)));
         await onUploadFiles(filesToUpload);
       }
     } catch (err) {
@@ -326,10 +357,15 @@ export function DropComposer({
     setError(null);
 
     const droppedText = e.dataTransfer.getData('text/plain');
-    const { files: droppedFiles, truncated } = await extractFilesFromDataTransfer(e.dataTransfer);
+    const {
+      files: droppedFiles,
+      truncated,
+      depthLimited,
+      readFailed,
+    } = await extractFilesFromDataTransfer(e.dataTransfer);
     if (disabledRef.current || sendingRef.current) return;
-    if (droppedFiles.length > 0) {
-      addFilesToStage(droppedFiles, truncated);
+    if (droppedFiles.length > 0 || truncated || depthLimited || readFailed) {
+      addFilesToStage(droppedFiles, { truncated, depthLimited, readFailed });
       return;
     }
 
