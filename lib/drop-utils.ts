@@ -287,6 +287,75 @@ export function generateDropId(): string {
 }
 
 /**
+ * Generates a Firestore-safe batch ID matching ^[a-zA-Z0-9_\-]+$.
+ */
+export function generateBatchId(): string {
+  const ts = Date.now().toString(36);
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `batch_${ts}_${rand}`;
+}
+
+export const MAX_BATCH_FILES = 50;
+
+export type FeedEntry =
+  | { kind: 'single'; item: DropItem }
+  | {
+      kind: 'batch';
+      batchId: string;
+      items: DropItem[];
+      createdAtMs: number;
+      totalSize: number;
+    };
+
+/**
+ * Groups drops sharing a non-empty `batchId` into a single `batch` FeedEntry
+ * whenever 2 or more items belong to that batch. Single-item batches gracefully
+ * fall back to normal `single` entries. Preserves newest-first feed order.
+ */
+export function groupDropsIntoFeedEntries(items: DropItem[]): FeedEntry[] {
+  if (items.length === 0) return [];
+
+  const byBatch = new Map<string, DropItem[]>();
+  for (const item of items) {
+    if (!item.batchId) continue;
+    const list = byBatch.get(item.batchId);
+    if (list) list.push(item);
+    else byBatch.set(item.batchId, [item]);
+  }
+
+  const emittedBatches = new Set<string>();
+  const entries: FeedEntry[] = [];
+
+  for (const item of items) {
+    const batchId = item.batchId;
+    if (batchId) {
+      const grouped = byBatch.get(batchId);
+      if (grouped && grouped.length >= 2) {
+        if (emittedBatches.has(batchId)) continue;
+        emittedBatches.add(batchId);
+        const ordered = [...grouped].sort((a, b) => a.createdAtMs - b.createdAtMs);
+        const createdAtMs = grouped.reduce(
+          (max, cur) => (cur.createdAtMs > max ? cur.createdAtMs : max),
+          grouped[0].createdAtMs
+        );
+        const totalSize = grouped.reduce((sum, cur) => sum + (cur.fileSize ?? 0), 0);
+        entries.push({
+          kind: 'batch',
+          batchId,
+          items: ordered,
+          createdAtMs,
+          totalSize,
+        });
+        continue;
+      }
+    }
+    entries.push({ kind: 'single', item });
+  }
+
+  return entries;
+}
+
+/**
  * Validates and trims text content against the blueprint's 50,000-character limit.
  */
 export function validateDropContent(raw: string): { valid: boolean; value: string; error?: string } {

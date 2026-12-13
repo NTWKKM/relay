@@ -43,6 +43,21 @@ const MAX_STORED_TOTAL_BYTES = 10 * 1024 * 1024 * 1024; // 10 GiB hard ceiling m
 const MAX_BLOB_CACHE_BYTES = 50 * 1024 * 1024; // 50 MB total LRU budget
 const MAX_BLOB_CACHE_ENTRIES = 20;
 
+/**
+ * Serializes transactions that touch the singleton `/stats/storage` document
+ * so concurrent batch uploads/deletes never contend on the same Firestore doc.
+ */
+let storageTxChain: Promise<unknown> = Promise.resolve();
+
+function runSerializedStorageTx<T>(work: () => Promise<T>): Promise<T> {
+  const next = storageTxChain.then(work, work);
+  storageTxChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
 interface BlobCacheEntry {
   promise: Promise<Blob>;
   size: number;
@@ -135,6 +150,7 @@ export function subscribeToUserDrops(
               : undefined,
           isCode: typeof data.isCode === 'boolean' ? data.isCode : undefined,
           counted: data.counted === true,
+          batchId: typeof data.batchId === 'string' && data.batchId.length > 0 ? data.batchId : undefined,
           createdAtMs,
           isLocalOnly: false,
         };
@@ -233,25 +249,27 @@ export async function createCloudTextDrop(userId: string, rawText: string): Prom
   const addedBytes = estimateDropStorageBytes({ content });
 
   try {
-    await runTransaction(firestore, async (tx) => {
-      const statsSnap = await tx.get(statsRef);
-      tx.set(dropRef, {
-        ownerId: userId,
-        type: 'text',
-        content,
-        isCode: looksLikeCode(content),
-        counted: true,
-        createdAt: serverTimestamp(),
-      });
-      writeAtomicStorageCreate(
-        tx,
-        statsRef,
-        statsSnap.exists(),
-        statsSnap.exists() ? statsSnap.data().totalBytes : 0,
-        dropId,
-        addedBytes
-      );
-    });
+    await runSerializedStorageTx(() =>
+      runTransaction(firestore, async (tx) => {
+        const statsSnap = await tx.get(statsRef);
+        tx.set(dropRef, {
+          ownerId: userId,
+          type: 'text',
+          content,
+          isCode: looksLikeCode(content),
+          counted: true,
+          createdAt: serverTimestamp(),
+        });
+        writeAtomicStorageCreate(
+          tx,
+          statsRef,
+          statsSnap.exists(),
+          statsSnap.exists() ? statsSnap.data().totalBytes : 0,
+          dropId,
+          addedBytes
+        );
+      })
+    );
     return dropId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -260,6 +278,7 @@ export async function createCloudTextDrop(userId: string, rawText: string): Prom
 
 export interface CloudUploadCallbacks {
   onProgress: (info: { bytesTransferred: number; totalBytes: number; progress: number; speedBps: number }) => void;
+  batchId?: string;
 }
 
 export async function uploadCloudFileDrop(
@@ -324,29 +343,32 @@ export async function uploadCloudFileDrop(
       fileSize: file.size,
       previewDataUrl,
     });
-    await runTransaction(firestore, async (tx) => {
-      const statsSnap = await tx.get(statsRef);
-      tx.set(dropRef, {
-        ownerId: userId,
-        type: isImage ? 'image' : 'file',
-        content: safeName,
-        fileName: safeName,
-        fileSize: file.size,
-        mimeType: contentType,
-        chunkCount: ranges.length,
-        ...(previewDataUrl ? { previewDataUrl } : {}),
-        counted: true,
-        createdAt: serverTimestamp(),
-      });
-      writeAtomicStorageCreate(
-        tx,
-        statsRef,
-        statsSnap.exists(),
-        statsSnap.exists() ? statsSnap.data().totalBytes : 0,
-        dropId,
-        addedBytes
-      );
-    });
+    await runSerializedStorageTx(() =>
+      runTransaction(firestore, async (tx) => {
+        const statsSnap = await tx.get(statsRef);
+        tx.set(dropRef, {
+          ownerId: userId,
+          type: isImage ? 'image' : 'file',
+          content: safeName,
+          fileName: safeName,
+          fileSize: file.size,
+          mimeType: contentType,
+          chunkCount: ranges.length,
+          ...(previewDataUrl ? { previewDataUrl } : {}),
+          ...(callbacks.batchId ? { batchId: callbacks.batchId } : {}),
+          counted: true,
+          createdAt: serverTimestamp(),
+        });
+        writeAtomicStorageCreate(
+          tx,
+          statsRef,
+          statsSnap.exists(),
+          statsSnap.exists() ? statsSnap.data().totalBytes : 0,
+          dropId,
+          addedBytes
+        );
+      })
+    );
     setBlobCacheEntry(dropId, Promise.resolve(file), file.size);
     return dropId;
   } catch (error) {
@@ -447,36 +469,38 @@ export async function deleteCloudDrop(item: DropItem): Promise<void> {
       chunkRefs = chunkSnap.docs.map((chunkDoc) => chunkDoc.ref);
     }
 
-    await runTransaction(firestore, async (tx) => {
-      const [dropSnap, statsSnap] = await Promise.all([tx.get(dropRef), tx.get(statsRef)]);
-      if (!dropSnap.exists()) {
-        // Already deleted in another session — stay idempotent and never double-decrement
-        return;
-      }
-      chunkRefs.forEach((ref) => tx.delete(ref));
-      tx.delete(dropRef);
-      // Legacy (pre-counter) drops were never added to /stats/storage, so never subtract them
-      if (dropSnap.data().counted === true && statsSnap.exists()) {
-        const rawCurrent = statsSnap.data().totalBytes;
-        const current =
-          typeof rawCurrent === 'number' && Number.isFinite(rawCurrent)
-            ? Math.max(0, Math.floor(rawCurrent))
-            : 0;
-        // Size from the transaction's own snapshot so the delta matches rules dropStorageBytes(get(drop))
-        const stored = dropSnap.data();
-        const removedBytes = estimateDropStorageBytes({
-          content: typeof stored.content === 'string' ? stored.content : '',
-          fileSize: typeof stored.fileSize === 'number' ? stored.fileSize : undefined,
-          previewDataUrl: typeof stored.previewDataUrl === 'string' ? stored.previewDataUrl : undefined,
-        });
-        const next = Math.max(0, current - removedBytes);
-        tx.update(statsRef, {
-          totalBytes: next,
-          lastDropId: item.id,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
+    await runSerializedStorageTx(() =>
+      runTransaction(firestore, async (tx) => {
+        const [dropSnap, statsSnap] = await Promise.all([tx.get(dropRef), tx.get(statsRef)]);
+        if (!dropSnap.exists()) {
+          // Already deleted in another session — stay idempotent and never double-decrement
+          return;
+        }
+        chunkRefs.forEach((ref) => tx.delete(ref));
+        tx.delete(dropRef);
+        // Legacy (pre-counter) drops were never added to /stats/storage, so never subtract them
+        if (dropSnap.data().counted === true && statsSnap.exists()) {
+          const rawCurrent = statsSnap.data().totalBytes;
+          const current =
+            typeof rawCurrent === 'number' && Number.isFinite(rawCurrent)
+              ? Math.max(0, Math.floor(rawCurrent))
+              : 0;
+          // Size from the transaction's own snapshot so the delta matches rules dropStorageBytes(get(drop))
+          const stored = dropSnap.data();
+          const removedBytes = estimateDropStorageBytes({
+            content: typeof stored.content === 'string' ? stored.content : '',
+            fileSize: typeof stored.fileSize === 'number' ? stored.fileSize : undefined,
+            previewDataUrl: typeof stored.previewDataUrl === 'string' ? stored.previewDataUrl : undefined,
+          });
+          const next = Math.max(0, current - removedBytes);
+          tx.update(statsRef, {
+            totalBytes: next,
+            lastDropId: item.id,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      })
+    );
     deleteBlobCacheEntry(item.id);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);

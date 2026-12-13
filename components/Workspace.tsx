@@ -26,6 +26,7 @@ import {
 import { useAuthUser } from './AuthGuard';
 import { useMaterialTheme } from './ThemeProvider';
 import { DropComposer } from './DropComposer';
+import { BatchDropCard } from './BatchDropCard';
 import { DropCard } from './DropCard';
 import { FilePreviewModal } from './FilePreviewModal';
 import { ImageLightbox } from './ImageLightbox';
@@ -57,9 +58,11 @@ import {
   estimateDropRawBytes,
   filterDrops,
   formatBytes,
+  generateBatchId,
   generateDropId,
   getOldDropIds,
   getQrPayload,
+  groupDropsIntoFeedEntries,
   looksLikeCode,
   sanitizeFileName,
   SPARK_STORAGE_QUOTA_BYTES,
@@ -227,29 +230,42 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
       if (files.length === 0) return;
       setSyncNotice(null);
       const relayedIds: string[] = [];
+      const batchId = files.length >= 2 ? generateBatchId() : undefined;
+      const batchBaseMs = Date.now();
+      const MAX_CONCURRENT_UPLOADS = 3;
 
-      await Promise.all(
-        files.map(async (file) => {
-          const taskId = generateDropId();
-          const safeName = sanitizeFileName(file.name || 'dropped-file');
+      const entries = files.map((file, idx) => ({
+        file,
+        idx,
+        taskId: generateDropId(),
+        safeName: sanitizeFileName(file.name || 'dropped-file'),
+      }));
+
+      setUploads((prev) => [
+        ...prev,
+        ...entries.map(({ taskId, safeName, file }) => ({
+          id: taskId,
+          fileName: safeName,
+          fileSize: file.size,
+          bytesTransferred: 0,
+          progress: 0,
+          speedBps: 0,
+          status: 'uploading' as const,
+        })),
+      ]);
+
+      let nextCursor = 0;
+      const runWorker = async () => {
+        while (nextCursor < entries.length) {
+          const current = entries[nextCursor];
+          nextCursor += 1;
+          const { file, idx, taskId, safeName } = current;
           const startedAt = Date.now();
-
-          setUploads((prev) => [
-            ...prev,
-            {
-              id: taskId,
-              fileName: safeName,
-              fileSize: file.size,
-              bytesTransferred: 0,
-              progress: 0,
-              speedBps: 0,
-              status: 'uploading',
-            },
-          ]);
 
           try {
             if (isCloudSynced && firebaseUser) {
               const dropId = await uploadCloudFileDrop(firebaseUser.uid, file, {
+                batchId,
                 onProgress: ({ bytesTransferred, progress, speedBps }) => {
                   setUploads((prev) =>
                     prev.map((t) =>
@@ -295,7 +311,8 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
                 fileSize: file.size,
                 mimeType: file.type || 'application/octet-stream',
                 downloadUrl: dataUrl,
-                createdAtMs: Date.now(),
+                ...(batchId ? { batchId } : {}),
+                createdAtMs: batchBaseMs + idx,
                 isLocalOnly: true,
               };
 
@@ -327,8 +344,11 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
               )
             );
           }
-        })
-      );
+        }
+      };
+
+      const workerCount = Math.min(MAX_CONCURRENT_UPLOADS, entries.length);
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
 
       if (relayedIds.length > 0) {
         markRelayed(relayedIds);
@@ -400,6 +420,29 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
           if (it.id === item.id) revokeBlobUrl(it.downloadUrl);
         }
         return prev.filter((it) => it.id !== item.id);
+      });
+    },
+    [isCloudSynced]
+  );
+
+  const handleDeleteBatch = useCallback(
+    async (batchItems: DropItem[]) => {
+      if (batchItems.length === 0) return;
+      if (isCloudSynced) {
+        for (const it of batchItems) {
+          await deleteCloudDrop(it);
+        }
+        return;
+      }
+
+      const targetIds = new Set(batchItems.map((it) => it.id));
+      const next = getLocalDemoSnapshot().filter((it) => !targetIds.has(it.id));
+      saveLocalDemoItems(next);
+      setSessionLargeLocalItems((prev) => {
+        for (const it of prev) {
+          if (targetIds.has(it.id)) revokeBlobUrl(it.downloadUrl);
+        }
+        return prev.filter((it) => !targetIds.has(it.id));
       });
     },
     [isCloudSynced]
@@ -503,6 +546,11 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
   const filteredItems = useMemo(
     () => filterDrops(items, filterTab, searchQuery),
     [items, filterTab, searchQuery]
+  );
+
+  const feedEntries = useMemo(
+    () => groupDropsIntoFeedEntries(filteredItems),
+    [filteredItems]
   );
 
   const counts = useMemo(() => {
@@ -763,19 +811,40 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
             <div className="space-y-3" data-testid="drop-feed">
               <MotionConfig reducedMotion="user">
                 <AnimatePresence mode="popLayout">
-                  {filteredItems.map((item) => (
-                    <DropCard
-                      key={item.id}
-                      item={item}
-                      isJustRelayed={isRelayFeedCatching && justRelayedIds.has(item.id)}
-                      relayStartedAt={relayStartedAt}
-                      onDelete={handleDeleteItem}
-                      onToggleCode={handleToggleCode}
-                      onOpenQr={handleOpenItemQr}
-                      onOpenImage={setLightboxItem}
-                      onOpenPreview={setPreviewItem}
-                    />
-                  ))}
+                  {feedEntries.map((entry) =>
+                    entry.kind === 'batch' ? (
+                      <BatchDropCard
+                        key={`batch-${entry.batchId}`}
+                        batchId={entry.batchId}
+                        items={entry.items}
+                        createdAtMs={entry.createdAtMs}
+                        totalSize={entry.totalSize}
+                        isJustRelayed={
+                          isRelayFeedCatching &&
+                          entry.items.some((it) => justRelayedIds.has(it.id))
+                        }
+                        relayStartedAt={relayStartedAt}
+                        onDeleteItem={handleDeleteItem}
+                        onDeleteBatch={handleDeleteBatch}
+                        onOpenImage={setLightboxItem}
+                        onOpenPreview={setPreviewItem}
+                      />
+                    ) : (
+                      <DropCard
+                        key={entry.item.id}
+                        item={entry.item}
+                        isJustRelayed={
+                          isRelayFeedCatching && justRelayedIds.has(entry.item.id)
+                        }
+                        relayStartedAt={relayStartedAt}
+                        onDelete={handleDeleteItem}
+                        onToggleCode={handleToggleCode}
+                        onOpenQr={handleOpenItemQr}
+                        onOpenImage={setLightboxItem}
+                        onOpenPreview={setPreviewItem}
+                      />
+                    )
+                  )}
                 </AnimatePresence>
               </MotionConfig>
             </div>

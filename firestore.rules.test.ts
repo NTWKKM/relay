@@ -35,6 +35,7 @@ const ALLOWED_KEYS = new Set([
   'previewDataUrl',
   'isCode',
   'counted',
+  'batchId',
   'createdAt',
 ]);
 const REQUIRED_KEYS = ['ownerId', 'type', 'content', 'createdAt'];
@@ -78,6 +79,7 @@ function isValidDrop(data: Record<string, unknown>, auth: MockAuth | null): bool
   }
   if ('isCode' in data && typeof data.isCode !== 'boolean') return false;
   if ('counted' in data && typeof data.counted !== 'boolean') return false;
+  if ('batchId' in data && !isValidId(data.batchId)) return false;
   return true;
 }
 
@@ -340,6 +342,8 @@ test('Dirty Dozen #11–#12: Backdated timestamp, immutable mutation, and value 
 
 test('Legitimate owner operations succeed', () => {
   assert.equal(canCreate(ownerAuth, 'drop_valid_1', validDrop), true);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_1', { ...validDrop, batchId: 'batch_abc123' }), true);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_max', { ...validDrop, batchId: 'a'.repeat(128) }), true);
   assert.equal(
     canCreate(ownerAuth, 'drop_file_1', {
       ...validDrop,
@@ -355,6 +359,30 @@ test('Legitimate owner operations succeed', () => {
   assert.equal(canGet(ownerAuth, 'drop_valid_1', validDrop), true);
   assert.equal(canList(ownerAuth, validDrop), true);
   assert.equal(canUpdate(ownerAuth, 'drop_valid_1', validDrop, { ...validDrop, isCode: true }), true);
+  assert.equal(
+    canUpdate(
+      ownerAuth,
+      'drop_batch_1',
+      { ...validDrop, batchId: 'batch_abc123' },
+      { ...validDrop, batchId: 'batch_abc123', isCode: true }
+    ),
+    true
+  );
+});
+
+test('batchId validation and immutability: invalid batchId on create and any batchId mutation on update are denied', () => {
+  assert.match(rulesText, /\(!\('batchId' in data\) \|\| isValidId\(data\.batchId\)\)/);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_space', { ...validDrop, batchId: 'batch abc' }), false);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_empty', { ...validDrop, batchId: '' }), false);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_long', { ...validDrop, batchId: 'a'.repeat(129) }), false);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_type', { ...validDrop, batchId: 123 }), false);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_null', { ...validDrop, batchId: null }), false);
+  assert.equal(canCreate(ownerAuth, 'drop_batch_bad_char', { ...validDrop, batchId: 'batch/1' }), false);
+
+  const dropWithBatch = { ...validDrop, batchId: 'batch_abc123' };
+  assert.equal(canUpdate(ownerAuth, 'drop_1', validDrop, { ...validDrop, batchId: 'batch_abc123' }), false);
+  assert.equal(canUpdate(ownerAuth, 'drop_1', dropWithBatch, { ...dropWithBatch, batchId: 'batch_other' }), false);
+  assert.equal(canUpdate(ownerAuth, 'drop_1', dropWithBatch, validDrop), false);
 });
 
 test('Missing drop get: signed-in valid ID succeeds; unauthenticated, invalid ID, and cross-tenant existing drop are denied', () => {

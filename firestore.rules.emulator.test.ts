@@ -9,6 +9,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   serverTimestamp,
@@ -196,6 +197,27 @@ test('owner may toggle isCode but not the counted marker', async () => {
   await assertSucceeds(atomicCreate(db, 'drop_t', textDrop('x'), 1, false));
   await assertSucceeds(updateDoc(doc(db, 'drops', 'drop_t'), { isCode: true }));
   await assertFails(updateDoc(doc(db, 'drops', 'drop_t'), { counted: false }));
+});
+
+test('batchId: valid batchId on create succeeds; invalid batchId on create and mutating batchId on update are denied', async () => {
+  const db = ownerDb();
+
+  // Valid batchId on create succeeds, and toggling isCode on that drop still succeeds
+  await assertSucceeds(atomicCreate(db, 'drop_batch_ok', textDrop('a', { batchId: 'batch_abc123' }), 1, false));
+  await assertSucceeds(updateDoc(doc(db, 'drops', 'drop_batch_ok'), { isCode: true }));
+
+  // Invalid batchIds on create are denied
+  await assertFails(atomicCreate(db, 'drop_batch_space', textDrop('a', { batchId: 'batch abc' }), 1, true));
+  await assertFails(atomicCreate(db, 'drop_batch_empty', textDrop('a', { batchId: '' }), 1, true));
+  await assertFails(atomicCreate(db, 'drop_batch_long', textDrop('a', { batchId: 'a'.repeat(129) }), 1, true));
+  await assertFails(atomicCreate(db, 'drop_batch_num', textDrop('a', { batchId: 123 }), 1, true));
+
+  // Mutating batchId on update is denied (change, remove, or add to existing drop)
+  await assertFails(updateDoc(doc(db, 'drops', 'drop_batch_ok'), { batchId: 'batch_other' }));
+  await assertFails(updateDoc(doc(db, 'drops', 'drop_batch_ok'), { batchId: deleteField() }));
+
+  await assertSucceeds(atomicCreate(db, 'drop_no_batch', textDrop('b'), 2, true));
+  await assertFails(updateDoc(doc(db, 'drops', 'drop_no_batch'), { batchId: 'batch_abc123' }));
 });
 
 test('signed-in get on a missing drop returns non-existent; unauthenticated and cross-tenant gets are denied', async () => {
