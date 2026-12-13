@@ -229,35 +229,35 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
     >
       {item && previewKind && (
         <div
-          className="h-dvh w-full flex flex-col bg-desk p-4 sm:p-6 text-ink"
+          className="h-dvh w-full flex flex-col bento-bg p-4 sm:p-6 text-ink"
           onClick={onClose}
         >
-          {/* Header toolbar */}
+          {/* Floating Bento Header Toolbar */}
           <div
-            className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-rule"
+            className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 rounded-bento bento-card px-4 py-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="min-w-0">
               <h2
                 id="file-preview-title"
-                className="font-display text-base font-semibold text-ink truncate"
+                className="font-display text-sm sm:text-base font-bold text-ink truncate"
               >
                 {modalTitle}
               </h2>
-              <p className="text-xs text-muted tabular-nums mt-0.5 flex items-center gap-3">
-                <span>{previewKind === 'video' ? 'Video' : 'HTML'}</span>
-                {item.fileSize !== undefined && <span>{formatBytes(item.fileSize)}</span>}
-                <span>{formatRelativeTime(item.createdAtMs)}</span>
+              <p className="text-xs font-outlier text-muted tabular-nums mt-0.5 flex items-center gap-2.5">
+                <span className="font-sans font-medium text-ink-2">{previewKind === 'video' ? 'Video' : 'HTML'}</span>
+                {item.fileSize !== undefined && <span>· {formatBytes(item.fileSize)}</span>}
+                <span>· {formatRelativeTime(item.createdAtMs)}</span>
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
               {previewKind === 'html' && (
                 <>
                   <div
                     role="tablist"
                     aria-label="HTML view mode"
-                    className="inline-flex items-center rounded-input coral-groove p-0.5"
+                    className="inline-flex items-center rounded-tile bento-groove p-0.5"
                   >
                     <button
                       ref={previewTabRef}
@@ -267,9 +267,9 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                       tabIndex={htmlViewMode === 'preview' ? 0 : -1}
                       onClick={() => setHtmlViewState({ itemId: item.id, mode: 'preview' })}
                       onKeyDown={(e) => handleTabKeyDown(e, 'preview')}
-                      className={`h-8 px-2.5 rounded-[calc(var(--radius-input)-2px)] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`h-8 px-2.5 rounded-[9px] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                         htmlViewMode === 'preview'
-                          ? 'bg-cotton text-ink shadow-card'
+                          ? 'bg-paper text-ink shadow-card border border-rule'
                           : 'text-muted hover:text-ink'
                       }`}
                     >
@@ -284,9 +284,9 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                       tabIndex={htmlViewMode === 'code' ? 0 : -1}
                       onClick={() => setHtmlViewState({ itemId: item.id, mode: 'code' })}
                       onKeyDown={(e) => handleTabKeyDown(e, 'code')}
-                      className={`h-8 px-2.5 rounded-[calc(var(--radius-input)-2px)] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`h-8 px-2.5 rounded-[9px] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                         htmlViewMode === 'code'
-                          ? 'bg-cotton text-ink shadow-card'
+                          ? 'bg-paper text-ink shadow-card border border-rule'
                           : 'text-muted hover:text-ink'
                       }`}
                     >
@@ -301,7 +301,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                       onClick={() => setReloadTick((t) => t + 1)}
                       aria-label="Reload HTML preview"
                       title="Reload"
-                      className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer"
+                      className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
                     >
                       <RotateCw className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -311,14 +311,14 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                     <button
                       type="button"
                       onClick={handleCopyHtml}
-                      className="coral-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="bento-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       {activeCopyFeedback ? (
-                        <Check className="w-3.5 h-3.5 text-paid" aria-hidden="true" />
+                        <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
-                      <span className={activeCopyFeedback ? 'text-paid' : ''}>
+                      <span className={activeCopyFeedback ? 'text-success font-semibold' : ''}>
                         {activeCopyFeedback ? 'Copied' : 'Copy'}
                       </span>
                     </button>
@@ -331,7 +331,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                 onClick={handleDownload}
                 aria-label={activeDownloadError ? undefined : 'Download'}
                 title={activeDownloadError ? undefined : 'Download'}
-                className="coral-btn-ink h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bento-btn-primary h-9 px-3 rounded-input text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {activeDownloadError ? (
                   <AlertCircle className="w-3.5 h-3.5 text-error" aria-hidden="true" />
@@ -351,7 +351,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                 onClick={() => onOpenQr(item)}
                 aria-label="Show QR code"
                 title="QR"
-                className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer"
+                className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
               >
                 <QrCode className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -361,7 +361,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                 onClick={onClose}
                 aria-label="Close preview"
                 title="Close"
-                className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer"
+                className="h-9 w-9 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -369,18 +369,18 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
           </div>
 
           {/* Main preview canvas */}
-          <div className="flex-1 max-w-6xl w-full mx-auto flex items-center justify-center py-5 min-h-0 overflow-hidden">
+          <div className="flex-1 max-w-6xl w-full mx-auto flex items-center justify-center pt-4 min-h-0 overflow-hidden">
             {isLoading ? (
               <div
                 className="flex flex-col items-center gap-3 text-muted"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Loader2 className="w-5 h-5 motion-safe:animate-spin" aria-hidden="true" />
+                <Loader2 className="w-5 h-5 motion-safe:animate-spin text-accent" aria-hidden="true" />
                 <p className="text-xs">Loading file…</p>
               </div>
             ) : loadError ? (
               <div
-                className="max-w-md rounded-card coral-stock p-6 text-center space-y-2.5"
+                className="max-w-md rounded-bento bento-card p-6 text-center space-y-2.5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <AlertCircle className="w-5 h-5 text-error mx-auto" aria-hidden="true" />
@@ -389,7 +389,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
             ) : previewKind === 'video' ? (
               hasPlaybackError || !videoSrc ? (
                 <div
-                  className="max-w-md rounded-card coral-stock p-6 text-center space-y-2.5"
+                  className="max-w-md rounded-bento bento-card p-6 text-center space-y-2.5"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <AlertCircle className="w-5 h-5 text-error mx-auto" aria-hidden="true" />
@@ -408,12 +408,12 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                   height={720}
                   onError={() => setVideoPlaybackError(item.id)}
                   onClick={(e) => e.stopPropagation()}
-                  className="max-h-full max-w-full w-auto h-auto rounded-card border border-rule bg-paper-2"
+                  className="max-h-full max-w-full w-auto h-auto rounded-bento border border-rule bg-paper-2 shadow-card"
                 />
               )
             ) : htmlViewMode === 'code' ? (
               <div
-                className="w-full h-full rounded-card coral-stock p-4 overflow-auto"
+                className="w-full h-full rounded-bento bento-card p-5 overflow-auto"
                 onClick={(e) => e.stopPropagation()}
               >
                 <pre className="text-xs sm:text-[13px] font-outlier text-ink-2 whitespace-pre overflow-x-auto leading-relaxed">
@@ -428,7 +428,7 @@ export function FilePreviewModal({ item, onClose, onOpenQr }: FilePreviewModalPr
                 sandbox="allow-scripts allow-forms allow-modals"
                 referrerPolicy="no-referrer"
                 onClick={(e) => e.stopPropagation()}
-                className="w-full h-full bg-sandbox-canvas rounded-card border border-rule"
+                className="w-full h-full bg-sandbox-canvas rounded-bento border border-rule shadow-card"
               />
             )}
           </div>

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
-import { ArrowRight, Eye, EyeOff, Moon, Sun } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Moon, Sparkles, Sun } from 'lucide-react';
 import { mapFirebaseAuthError, validateEmailAuthInput } from '@/lib/auth-errors';
 import {
   auth,
@@ -78,25 +78,30 @@ export default function LoginPage() {
 
   if (checkingSession) {
     return (
-      <div className="min-h-dvh bg-desk flex items-center justify-center">
-        <div className="w-6 h-6 rounded-full border-2 border-rule-2 border-t-ink animate-spin keep-motion" />
+      <div className="min-h-dvh bento-bg flex items-center justify-center">
+        <div className="w-7 h-7 rounded-full border-2 border-rule-2 border-t-accent animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-desk text-ink flex flex-col">
-      {/* Compact single-row Top Bar */}
-      <header className="h-14 border-b border-rule bg-paper/80">
-        <div className="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
-          <span className="font-display text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0">
-            Relay
-          </span>
+    <div className="min-h-dvh bento-bg text-ink flex flex-col">
+      {/* Sticky Frosted Top Bar */}
+      <header className="sticky top-0 z-30 bento-topbar">
+        <div className="max-w-3xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-tile bg-accent/12 border border-accent/25 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
+            </div>
+            <span className="font-display text-base font-bold tracking-tight text-ink whitespace-nowrap">
+              Relay
+            </span>
+          </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/sandbox"
-              className="text-sm font-medium text-muted hover:text-ink hover:underline underline-offset-4 transition-colors whitespace-nowrap"
+              className="bento-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center whitespace-nowrap"
             >
               Sandbox
             </Link>
@@ -106,7 +111,7 @@ export default function LoginPage() {
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-              className="h-8 w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer shrink-0"
+              className="h-9 w-9 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-muted hover:text-ink active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0"
             >
               {theme === 'light' ? (
                 <Moon className="w-4 h-4" aria-hidden="true" />
@@ -118,15 +123,15 @@ export default function LoginPage() {
         </div>
       </header>
 
-      {/* Centered Minimal Sign-In Canvas */}
+      {/* Centered Frosted Bento Sign-In Canvas */}
       <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-12">
-        <div className="w-full max-w-[380px] rounded-card coral-stock p-6 sm:p-8 space-y-6">
+        <div className="w-full max-w-[400px] rounded-bento bento-card p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink text-balance">
-              Sign in
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink text-balance">
+              Sign in to Relay
             </h1>
             <p className="text-sm text-muted">
-              Cross-device clipboard and file relay.
+              Private cross-device clipboard, screenshots, and file handoff.
             </p>
           </div>
 
@@ -134,7 +139,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-email-input"
-                className="block text-xs font-medium text-ink-2"
+                className="block text-xs font-semibold text-ink-2"
               >
                 Email
               </label>
@@ -157,7 +162,7 @@ export default function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password-input"
-                className="block text-xs font-medium text-ink-2"
+                className="block text-xs font-semibold text-ink-2"
               >
                 Password
               </label>
@@ -179,7 +184,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 flex items-center justify-center rounded-input text-muted hover:text-ink active:translate-y-px transition-colors cursor-pointer"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-9 w-9 flex items-center justify-center rounded-input text-muted hover:text-ink active:scale-95 transition-all cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -199,7 +204,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberDevice}
                 onChange={(e) => setRememberDevice(e.target.checked)}
-                className="h-4 w-4 rounded border-rule-2 bg-paper accent-board cursor-pointer"
+                className="h-4 w-4 rounded border-rule-2 bg-paper accent-accent cursor-pointer"
               />
               <span className="text-xs text-muted">
                 Remember this device
@@ -209,7 +214,7 @@ export default function LoginPage() {
             {error && (
               <p
                 role="alert"
-                className="text-xs text-error bg-paper-2 border border-error/30 rounded-input px-3.5 py-2.5 leading-relaxed"
+                className="text-xs font-medium text-error bg-error/10 border border-error/30 rounded-tile px-3.5 py-2.5 leading-relaxed"
               >
                 {error}
               </p>
@@ -218,7 +223,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting || googleLoading}
-              className="coral-btn-ink w-full h-11 rounded-stock disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
+              className="bento-btn-accent w-full h-11 rounded-input disabled:opacity-50 disabled:cursor-not-allowed text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -235,7 +240,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogleClick}
             disabled={submitting || googleLoading}
-            className="coral-btn-secondary w-full h-11 rounded-stock disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium cursor-pointer"
+            className="bento-btn-secondary w-full h-11 rounded-input disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium cursor-pointer"
           >
             {googleLoading ? 'Connecting...' : 'Continue with Google'}
           </button>

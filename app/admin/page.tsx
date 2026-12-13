@@ -89,9 +89,9 @@ function AdminAllowlistContent() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-dvh bg-desk text-ink flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-card coral-stock p-6 space-y-4">
-          <h1 className="font-display text-lg font-semibold">
+      <div className="min-h-dvh bento-bg text-ink flex items-center justify-center p-6">
+        <div className="w-full max-w-md rounded-bento bento-card p-6 sm:p-7 space-y-4">
+          <h1 className="font-display text-lg font-bold">
             Admin access only
           </h1>
           <p className="text-sm text-muted">
@@ -99,7 +99,7 @@ function AdminAllowlistContent() {
           </p>
           <Link
             href="/"
-            className="coral-btn-ink inline-flex items-center gap-1.5 h-9 px-3.5 rounded-input text-xs font-medium"
+            className="bento-btn-primary inline-flex items-center gap-1.5 h-9 px-4 rounded-input text-xs font-semibold"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to Workspace</span>
@@ -156,30 +156,30 @@ function AdminAllowlistContent() {
   }
 
   return (
-    <div className="min-h-dvh bg-desk text-ink flex flex-col">
-      <header className="h-14 border-b border-rule bg-paper/80">
-        <div className="max-w-4xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="min-h-dvh bento-bg text-ink flex flex-col">
+      <header className="sticky top-0 z-30 bento-topbar">
+        <div className="max-w-3xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="h-8 px-2.5 rounded-input text-xs font-medium text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="h-9 px-2.5 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-xs font-medium text-muted hover:text-ink transition-all flex items-center gap-1.5 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Workspace</span>
             </Link>
             <span className="text-rule-2">/</span>
-            <span className="font-display text-sm font-semibold tracking-tight flex items-center gap-1.5 whitespace-nowrap">
-              <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="font-display text-sm font-bold tracking-tight flex items-center gap-1.5 whitespace-nowrap">
+              <Shield className="w-4 h-4 text-accent" aria-hidden="true" />
               <span>Allowlist Admin</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              className="h-8 w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer"
+              className="h-9 w-9 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-muted hover:text-ink active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             >
               {theme === 'light' ? (
                 <Moon className="w-4 h-4" aria-hidden="true" />
@@ -191,46 +191,60 @@ function AdminAllowlistContent() {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="h-8 px-2.5 rounded-input text-xs font-medium text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-2.5 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-xs font-medium text-muted hover:text-ink transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-display text-2xl font-semibold tracking-tight">
-              User Access Allowlist
-            </h1>
-            <p className="text-sm text-muted">
-              Approve users who signed in with Google or pre-approve emails below.
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold tracking-tight">
+            User Access Allowlist
+          </h1>
+          <p className="text-sm text-muted">
+            Approve users who signed in with Google or pre-approve emails below.
+          </p>
+        </div>
+
+        {/* 3-Tile Bento Summary Row */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-bento bento-card p-3.5 sm:p-4 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-warning">
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Pending</span>
+            </div>
+            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+              {counts.pending}
             </p>
           </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill border border-rule bg-paper-2 text-warning">
-              <Clock className="w-3 h-3" aria-hidden="true" />
-              Pending: {counts.pending}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill border border-rule bg-paper-2 text-success">
-              <UserCheck className="w-3 h-3" aria-hidden="true" />
-              Approved: {counts.approved}
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill border border-rule bg-cotton text-muted">
-              <UserX className="w-3 h-3" aria-hidden="true" />
-              Rejected: {counts.rejected}
-            </span>
+          <div className="rounded-bento bento-card p-3.5 sm:p-4 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-success">
+              <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Approved</span>
+            </div>
+            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+              {counts.approved}
+            </p>
+          </div>
+          <div className="rounded-bento bento-card p-3.5 sm:p-4 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
+              <UserX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Rejected</span>
+            </div>
+            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+              {counts.rejected}
+            </p>
           </div>
         </div>
 
         {/* Add / Pre-approve form */}
         <form
           onSubmit={handleAddPreapproved}
-          className="rounded-card coral-stock p-4 flex flex-col sm:flex-row gap-3"
+          className="rounded-bento bento-card p-4 flex flex-col sm:flex-row gap-2.5"
         >
           <input
             type="email"
@@ -240,12 +254,12 @@ function AdminAllowlistContent() {
               if (error) setError(null);
             }}
             placeholder="Add email to pre-approve (e.g. friend@example.com)"
-            className="mwg-input flex-1 h-9 px-3 rounded-input bg-paper border border-rule-2 text-sm text-ink placeholder:text-muted focus:border-focus transition-colors"
+            className="mwg-input flex-1 h-10 px-3.5 rounded-input bg-paper border border-rule-2 text-sm text-ink placeholder:text-muted focus:border-focus transition-colors"
           />
           <button
             type="submit"
             disabled={busyKey !== null || !newEmail.trim()}
-            className="coral-btn-ink h-9 px-4 rounded-input text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            className="bento-btn-accent h-10 px-4 rounded-input text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add &amp; Approve</span>
@@ -255,20 +269,20 @@ function AdminAllowlistContent() {
         {error && (
           <div
             role="alert"
-            className="rounded-input border border-error/30 bg-paper-2 text-error px-4 py-2.5 text-xs"
+            className="rounded-tile border border-error/30 bg-error/10 text-error px-4 py-2.5 text-xs font-medium"
           >
             {error}
           </div>
         )}
 
         {/* List */}
-        <div className="rounded-card coral-stock divide-y divide-rule">
+        <div className="rounded-bento bento-card divide-y divide-rule overflow-hidden">
           {loading ? (
-            <div className="p-8 flex justify-center">
-              <div className="w-6 h-6 rounded-full border-2 border-rule-2 border-t-ink animate-spin keep-motion" />
+            <div className="p-10 flex justify-center">
+              <div className="w-6 h-6 rounded-full border-2 border-rule-2 border-t-accent animate-spin" />
             </div>
           ) : users.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted">
+            <div className="p-10 text-center text-sm text-muted">
               No entries in the allowlist yet.
             </div>
           ) : (
@@ -287,30 +301,30 @@ function AdminAllowlistContent() {
                         {item.email}
                       </span>
                       <span
-                        className={`text-xs font-medium px-2 py-0.5 rounded-pill border ${STATUS_BADGE_CLASS[item.status]}`}
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-pill border ${STATUS_BADGE_CLASS[item.status]}`}
                       >
                         {STATUS_LABEL[item.status]}
                       </span>
                       {item.role === 'admin' && (
-                        <span className="text-xs font-medium px-2 py-0.5 rounded-pill border border-rule text-muted">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-pill bg-accent/10 border border-accent/25 text-accent">
                           Admin
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-muted">
-                      {item.displayName ? `${item.displayName}, ` : ''}
+                      {item.displayName ? `${item.displayName} · ` : ''}
                       Updated {formatDateTime(item.updatedAt)}
                     </p>
                   </div>
 
                   {!isSelf && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {item.status !== 'approved' && (
                         <button
                           type="button"
                           disabled={isRowBusy}
                           onClick={() => void handleStatusChange(item.email, 'approved')}
-                          className="coral-btn-ink h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="bento-btn-accent h-8 px-3 rounded-input text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Approve</span>
@@ -321,7 +335,7 @@ function AdminAllowlistContent() {
                           type="button"
                           disabled={isRowBusy}
                           onClick={() => void handleStatusChange(item.email, 'rejected')}
-                          className="coral-btn-secondary h-8 px-3 rounded-input text-xs font-medium text-ink-2 hover:text-error flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="bento-btn-secondary h-8 px-3 rounded-input text-xs font-medium text-ink-2 hover:text-error flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{item.status === 'approved' ? 'Revoke' : 'Reject'}</span>
@@ -333,7 +347,7 @@ function AdminAllowlistContent() {
                         onClick={() => void handleRemove(item.email)}
                         title="Remove from allowlist"
                         aria-label={`Remove ${item.email}`}
-                        className="h-8 w-8 rounded-input text-muted hover:text-error hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer disabled:opacity-50"
+                        className="h-8 w-8 rounded-input text-muted hover:text-error hover:bg-error/10 active:scale-95 transition-all flex items-center justify-center cursor-pointer disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>

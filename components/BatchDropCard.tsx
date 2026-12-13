@@ -26,7 +26,7 @@ import {
   isVideoFile,
 } from '@/lib/drop-utils';
 import type { DropItem } from '@/lib/types';
-import { EASE_STREAM, RELAY_BURST } from '@/lib/relay-motion';
+import { BENTO_SPRING, EASE_STREAM, RELAY_SEND } from '@/lib/relay-motion';
 
 interface BatchDropCardProps {
   ref?: React.Ref<HTMLElement>;
@@ -160,8 +160,8 @@ export function BatchDropCard({
   }
 
   const shouldAnimateCatch = isJustRelayed && !prefersReducedMotion;
-  const elapsedAtMount = Math.max(0, mountedAt - relayStartedAt) / 1000;
-  const catchAt = Math.max(0, RELAY_BURST.landAt + 0.06 - elapsedAtMount);
+  void mountedAt;
+  void relayStartedAt;
 
   return (
     <motion.article
@@ -169,48 +169,48 @@ export function BatchDropCard({
       layout="position"
       initial={
         shouldAnimateCatch
-          ? { opacity: 0, y: 10, scale: 0.985 }
-          : { opacity: 0, y: 8 }
+          ? { opacity: 0, y: -8, scale: 0.985 }
+          : { opacity: 0, y: 6 }
       }
-      animate={{ opacity: deletingBatch ? 0.55 : 1, y: 0, scale: 1 }}
+      animate={{ opacity: deletingBatch ? 0.5 : 1, y: 0, scale: 1 }}
       exit={
         prefersReducedMotion
-          ? { opacity: 0, transition: { duration: 0.2 } }
+          ? { opacity: 0, transition: { duration: 0.16 } }
           : {
               opacity: 0,
-              y: 12,
-              scale: 0.97,
-              transition: { duration: 0.3, ease: [0.7, 0, 0.84, 0] },
+              y: 8,
+              scale: 0.975,
+              transition: { duration: 0.2, ease: [0.7, 0, 0.84, 0] },
             }
       }
       transition={
         shouldAnimateCatch
-          ? { type: 'spring', stiffness: 260, damping: 24, delay: catchAt }
-          : { duration: 0.3, ease: EASE_STREAM }
+          ? BENTO_SPRING
+          : { duration: RELAY_SEND.enterDuration, ease: EASE_STREAM }
       }
       data-testid="batch-drop-card"
       data-batch-id={batchId}
-      className="relative group rounded-card coral-stock coral-stock-interactive px-4 sm:px-5 py-4 space-y-3 origin-top"
+      className="relative group rounded-bento bento-card bento-card-interactive px-4 sm:px-5 py-4 space-y-3 origin-top"
     >
       {shouldAnimateCatch && (
         <motion.div
           aria-hidden="true"
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 0] }}
-          transition={{ duration: 0.9, delay: catchAt, times: [0, 0.2, 1], ease: 'easeOut' }}
-          className="pointer-events-none absolute inset-0 rounded-card border border-water-crest"
+          transition={{ duration: 0.75, times: [0, 0.2, 1], ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-0 rounded-bento ring-2 ring-accent/55"
         />
       )}
 
       {/* Batch Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-xs text-muted tabular-nums min-w-0 whitespace-nowrap">
-          <span className="font-medium text-ink-2 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-accent-2 shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-xs text-muted tabular-nums min-w-0 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-pill bg-accent/10 border border-accent/25 text-[11px] font-semibold text-accent">
+            <Layers className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>Batch · {items.length} files</span>
           </span>
-          {totalSize > 0 && <span>{formatBytes(totalSize)}</span>}
-          <span>{formatRelativeTime(createdAtMs)}</span>
+          {totalSize > 0 && <span className="font-outlier text-[11px]">{formatBytes(totalSize)}</span>}
+          <span className="text-[11px]">{formatRelativeTime(createdAtMs)}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -221,7 +221,7 @@ export function BatchDropCard({
               disabled={Boolean(downloadingAll) || deletingBatch}
               aria-busy={Boolean(downloadingAll) || undefined}
               aria-label={`Download all ${downloadableItems.length} files in batch`}
-              className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span className={downloadingAll?.includes('fail') || downloadingAll === 'Failed' ? 'text-error' : ''}>
@@ -236,15 +236,15 @@ export function BatchDropCard({
             disabled={deletingBatch}
             aria-label={`Delete all ${items.length} files in batch`}
             title="Delete batch"
-            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-error hover:bg-paper-2 active:translate-y-px disabled:opacity-40 transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-error hover:bg-error/10 active:scale-95 disabled:opacity-40 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* File Rows */}
-      <ul className="rounded-input border border-rule bg-paper-2/60 divide-y divide-rule overflow-hidden">
+      {/* File Rows Bento Tile */}
+      <ul className="bento-tile divide-y divide-rule overflow-hidden">
         {visibleItems.map((item) => {
           const canDownload = hasFileData(item);
           const previewKind = getDropPreviewKind(item);
@@ -269,7 +269,7 @@ export function BatchDropCard({
           return (
             <li
               key={item.id}
-              className={`px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs transition-opacity ${
+              className={`px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs transition-opacity ${
                 isRowDeleting ? 'opacity-45' : ''
               }`}
             >
@@ -279,7 +279,7 @@ export function BatchDropCard({
                     type="button"
                     onClick={() => onOpenImage(item)}
                     aria-label={`View image "${fileName}"`}
-                    className="w-9 h-9 rounded overflow-hidden border border-rule bg-cotton shrink-0 cursor-zoom-in"
+                    className="w-9 h-9 rounded-input overflow-hidden border border-rule bg-paper shrink-0 cursor-zoom-in"
                   >
                     <img
                       src={thumbSrc}
@@ -289,7 +289,7 @@ export function BatchDropCard({
                     />
                   </button>
                 ) : (
-                  <div className="w-9 h-9 rounded border border-rule bg-cotton flex items-center justify-center text-muted shrink-0">
+                  <div className="w-9 h-9 rounded-input border border-rule bg-paper flex items-center justify-center text-accent shrink-0">
                     <BatchFileIcon item={item} />
                   </div>
                 )}
@@ -298,7 +298,7 @@ export function BatchDropCard({
                   <p className="font-medium text-ink truncate" title={fileName}>
                     {fileName}
                   </p>
-                  <p className="text-[11px] text-muted tabular-nums flex items-center gap-1.5">
+                  <p className="text-[11px] font-outlier text-muted tabular-nums flex items-center gap-1.5">
                     <span>{typeLabel}</span>
                     {item.fileSize !== undefined && (
                       <>
@@ -317,7 +317,7 @@ export function BatchDropCard({
                     onClick={openPreviewAction}
                     aria-label={`Preview "${fileName}"`}
                     title="Preview"
-                    className="h-8 w-8 rounded-input text-muted hover:text-ink hover:bg-cotton transition-colors flex items-center justify-center cursor-pointer"
+                    className="h-8 w-8 rounded-input text-muted hover:text-ink hover:bg-paper transition-colors flex items-center justify-center cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -332,10 +332,10 @@ export function BatchDropCard({
                     title={rowDownloadStatus || 'Download'}
                     className={`h-8 rounded-input transition-colors flex items-center justify-center cursor-pointer ${
                       rowDownloadStatus
-                        ? `px-2 gap-1 text-[11px] font-medium bg-cotton ${
+                        ? `px-2 gap-1 text-[11px] font-medium bg-paper ${
                             rowDownloadStatus === 'Failed' ? 'text-error' : 'text-ink'
                           }`
-                        : 'w-8 text-muted hover:text-ink hover:bg-cotton'
+                        : 'w-8 text-muted hover:text-ink hover:bg-paper'
                     }`}
                   >
                     <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -349,7 +349,7 @@ export function BatchDropCard({
                   disabled={isRowDeleting || deletingBatch}
                   aria-label={`Delete "${fileName}"`}
                   title="Delete file"
-                  className="h-8 w-8 rounded-input text-muted hover:text-error hover:bg-cotton disabled:opacity-40 transition-colors flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 rounded-input text-muted hover:text-error hover:bg-error/10 disabled:opacity-40 transition-colors flex items-center justify-center cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -364,7 +364,7 @@ export function BatchDropCard({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="w-full h-8 rounded-input border border-rule bg-paper-2/40 hover:bg-paper-2 text-xs font-medium text-ink-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          className="w-full h-8 rounded-input border border-rule bg-paper-2/50 hover:bg-paper-2 text-xs font-medium text-ink-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           {expanded ? (
             <>
