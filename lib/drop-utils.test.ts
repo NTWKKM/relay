@@ -15,10 +15,12 @@ import {
   formatBytes,
   formatFileTypeLabel,
   formatRelativeTime,
+  generateBatchId,
   generateDropId,
   getDropPreviewKind,
   getOldDropIds,
   getQrPayload,
+  groupDropsIntoFeedEntries,
   isHtmlFile,
   isImeComposing,
   isSafeHttpUrl,
@@ -495,4 +497,82 @@ test('isVideoFile, isHtmlFile, looksLikeHtml, and getDropPreviewKind detect play
     null
   );
 });
+
+test('generateBatchId produces Firestore-safe IDs and groupDropsIntoFeedEntries groups >=2 batch items', () => {
+  const batchId = generateBatchId();
+  assert.match(batchId, /^batch_[a-zA-Z0-9_-]+$/);
+
+  const items: DropItem[] = [
+    {
+      id: 'd5',
+      ownerId: 'u',
+      type: 'text',
+      content: 'Newest note',
+      createdAtMs: 5000,
+    },
+    {
+      id: 'd4',
+      ownerId: 'u',
+      type: 'image',
+      content: 'b.png',
+      fileName: 'b.png',
+      fileSize: 2000,
+      batchId: 'batch_1',
+      createdAtMs: 4200,
+    },
+    {
+      id: 'd3',
+      ownerId: 'u',
+      type: 'file',
+      content: 'a.pdf',
+      fileName: 'a.pdf',
+      fileSize: 1000,
+      batchId: 'batch_1',
+      createdAtMs: 4100,
+    },
+    {
+      id: 'd2',
+      ownerId: 'u',
+      type: 'file',
+      content: 'solo-remaining.txt',
+      fileName: 'solo-remaining.txt',
+      fileSize: 500,
+      batchId: 'batch_solo',
+      createdAtMs: 3000,
+    },
+    {
+      id: 'd1',
+      ownerId: 'u',
+      type: 'text',
+      content: 'Oldest note',
+      createdAtMs: 1000,
+    },
+  ];
+
+  const entries = groupDropsIntoFeedEntries(items);
+  assert.equal(entries.length, 4);
+
+  assert.equal(entries[0].kind, 'single');
+  if (entries[0].kind === 'single') assert.equal(entries[0].item.id, 'd5');
+
+  assert.equal(entries[1].kind, 'batch');
+  if (entries[1].kind === 'batch') {
+    assert.equal(entries[1].batchId, 'batch_1');
+    assert.equal(entries[1].createdAtMs, 4200);
+    assert.equal(entries[1].totalSize, 3000);
+    // Ordered oldest-to-newest inside batch so staged order is preserved
+    assert.deepEqual(
+      entries[1].items.map((i) => i.id),
+      ['d3', 'd4']
+    );
+  }
+
+  // Single remaining item with a batchId falls back cleanly to a single card
+  assert.equal(entries[2].kind, 'single');
+  if (entries[2].kind === 'single') assert.equal(entries[2].item.id, 'd2');
+
+  assert.equal(entries[3].kind, 'single');
+  if (entries[3].kind === 'single') assert.equal(entries[3].item.id, 'd1');
+});
+
 

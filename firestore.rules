@@ -77,6 +77,7 @@ service cloud.firestore {
     //   - isCode: bool (optional, mutable by owner)
     //   - counted: bool (required true on create, immutable; marks bytes as recorded in /stats/storage.
     //     Pre-counter legacy drops lack it and are deleted without touching /stats/storage.)
+    //   - batchId: string (optional, immutable, 1..128 chars [a-zA-Z0-9_-])
     //   - createdAt: timestamp (required, immutable, == request.time on create)
     //
     // Subcollection: /drops/{dropId}/chunks/{chunkId}
@@ -122,6 +123,7 @@ service cloud.firestore {
           'previewDataUrl',
           'isCode',
           'counted',
+          'batchId',
           'createdAt'
         ])
         && data.ownerId is string
@@ -139,7 +141,8 @@ service cloud.firestore {
         && (!('chunkCount' in data) || (data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 14))
         && (!('previewDataUrl' in data) || (data.previewDataUrl is string && data.previewDataUrl.size() <= 160000 && data.previewDataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
         && (!('isCode' in data) || (data.isCode is bool))
-        && (!('counted' in data) || (data.counted is bool));
+        && (!('counted' in data) || (data.counted is bool))
+        && (!('batchId' in data) || isValidId(data.batchId));
     }
 
     function isValidChunk(data, chunkId) {

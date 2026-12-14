@@ -38,15 +38,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-desk text-ink flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-card coral-stock p-6 space-y-4">
-            <div className="flex items-center gap-3 text-error">
-              <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <h1 className="font-display text-lg font-semibold text-ink">
+        <div className="min-h-dvh bento-bg text-ink flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-bento bento-card p-6 sm:p-7 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-tile bg-error/10 border border-error/25 flex items-center justify-center text-error shrink-0">
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h1 className="font-display text-lg font-bold text-ink">
                 Something went wrong
               </h1>
             </div>
-            <p className="text-sm text-ink-2 leading-relaxed break-words">
+            <p className="text-sm text-ink-2 leading-relaxed break-words bento-tile p-3.5">
               {this.state.message}
             </p>
             <button
@@ -55,7 +57,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="coral-btn-ink inline-flex items-center gap-2 h-10 px-4 rounded-stock text-sm font-medium cursor-pointer"
+              className="bento-btn-primary inline-flex items-center gap-2 h-10 px-4 rounded-input text-sm font-semibold cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               Reload Relay

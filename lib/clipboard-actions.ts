@@ -127,3 +127,31 @@ export async function downloadDropFile(item: DropItem): Promise<void> {
   triggerAnchorDownload(objectUrl, fileName);
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
+
+/**
+ * Downloads every file in a batch sequentially with a brief pause between
+ * triggers so browsers do not suppress multiple automatic downloads.
+ */
+export async function downloadDropBatch(
+  items: DropItem[],
+  onProgress?: (completed: number, total: number) => void
+): Promise<{ succeeded: number; failed: number }> {
+  let succeeded = 0;
+  let failed = 0;
+  const total = items.length;
+
+  for (let i = 0; i < total; i += 1) {
+    try {
+      await downloadDropFile(items[i]);
+      succeeded += 1;
+    } catch {
+      failed += 1;
+    }
+    onProgress?.(i + 1, total);
+    if (i < total - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+    }
+  }
+
+  return { succeeded, failed };
+}

@@ -1,62 +1,69 @@
 @theme static {
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.2rem;
-  --text-xl: 1.44rem;
-  --text-2xl: 1.728rem;
-  --text-3xl: 2.074rem;
-  --text-display-s: 1.44rem;
-  --text-display: 1.728rem;
-  --text-section: 1.2rem;
-  --text-title: 1rem;
-  --text-lead: 1rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2rem;
+  --text-display-s: 1.375rem;
+  --text-display: 1.625rem;
+  --text-section: 1.125rem;
+  --text-title: 0.9375rem;
+  --text-lead: 0.9375rem;
+
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-stream: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-orbit: cubic-bezier(0.37, 0, 0.63, 1);
-  --color-error: oklch(52% 0.19 27);
-  --color-success: oklch(46% 0.13 150);
-  --color-warning: oklch(56% 0.14 70);
-  --color-paper: oklch(97% 0.006 55);
-  --color-paper-2: oklch(94.5% 0.007 55);
-  --color-paper-3: oklch(91.5% 0.009 55);
-  --color-ink: oklch(21% 0.012 38);
-  --color-ink-2: oklch(29% 0.013 40);
-  --color-muted: oklch(44% 0.013 45);
-  --color-rule: oklch(87% 0.009 55);
-  --color-rule-2: oklch(81% 0.011 55);
-  --color-accent: oklch(74% 0.125 30);
-  --color-accent-ink: oklch(21% 0.012 38);
-  --color-accent-2: oklch(54% 0.165 29);
-  --color-focus: oklch(54% 0.17 30);
-  --color-cotton: oklch(98.8% 0.0045 80);
-  --color-desk: oklch(94.8% 0.007 60);
-  --color-print: oklch(23% 0.012 38);
-  --color-board: oklch(22% 0.011 40);
-  --color-board-type: oklch(96.5% 0.006 70);
-  --color-sandbox-canvas: oklch(99.5% 0.002 80);
-  --color-paid: oklch(55.5% 0.15 33);
-  /* Water, daylight on paper: clear teal-grey, warm sun glint, Coral's own shade */
-  --color-water-sky: oklch(88% 0.035 220);
-  --color-water-body: oklch(74% 0.075 212);
-  --color-water-deep: oklch(44% 0.07 238);
-  --color-water-glint: oklch(99.5% 0.012 85);
-  --color-water-caustic: oklch(97.5% 0.05 80);
-  --color-water-shadow: oklch(32% 0.03 50);
-  --color-water-crest: oklch(58% 0.09 218);
-  --color-water-trough: oklch(40% 0.06 240);
-  --color-water-mask: oklch(100% 0 0);
-  --font-display: "General Sans", var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* Semantic Status */
+  --color-error: oklch(54% 0.21 25);
+  --color-success: oklch(46% 0.14 158);
+  --color-warning: oklch(62% 0.16 70);
+  --color-sync: oklch(58% 0.14 185);
+
+  /* Light Mode Bento Surfaces (Cool Slate Mist + Frosted White) */
+  --color-desk: oklch(95.8% 0.009 248);
+  --color-cotton: oklch(100% 0 0 / 0.84);
+  --color-paper: oklch(99% 0.003 248);
+  --color-paper-2: oklch(93.5% 0.011 248);
+  --color-paper-3: oklch(89.8% 0.015 248);
+  --color-sandbox-canvas: oklch(98% 0.005 248);
+
+  /* Light Mode Ink & Borders */
+  --color-ink: oklch(18% 0.025 258);
+  --color-ink-2: oklch(34% 0.022 256);
+  --color-print: oklch(20% 0.024 258);
+  --color-muted: oklch(47% 0.018 254);
+  --color-rule: oklch(88% 0.013 248);
+  --color-rule-2: oklch(81% 0.017 248);
+
+  /* Brand & Action Tokens */
+  --color-accent: oklch(55% 0.21 260);
+  --color-accent-ink: oklch(99% 0.003 255);
+  --color-accent-2: oklch(48% 0.21 260);
+  --color-focus: oklch(55% 0.21 260);
+  --color-board: oklch(19% 0.024 258);
+  --color-board-type: oklch(98.5% 0.004 250);
+  --color-paid: oklch(55% 0.21 260);
+
+  /* Typography */
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-body: var(--font-display);
-  --font-outlier: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
-  --radius-card: 8px;
-  --radius-input: 6px;
-  --radius-pill: 999px;
-  --radius-stock: 8px;
-  --shadow-card: 0 1px 2px oklch(20% 0.01 35 / 0.05);
-  --tracking-display: -0.03em;
+  --font-outlier: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Bento Radii */
+  --radius-bento: 20px;
+  --radius-card: 18px;
+  --radius-tile: 12px;
+  --radius-stock: 11px;
+  --radius-input: 10px;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 1px 2px oklch(18% 0.02 258 / 0.04), 0 8px 24px -14px oklch(18% 0.03 258 / 0.1);
+  --tracking-display: -0.025em;
 }
 
 :root {
@@ -67,19 +74,17 @@
   --space-sm: 12px;
   --space-md: 16px;
   --space-lg: 24px;
-  --space-xl: 40px;
-  --space-2xl: 64px;
-  --space-3xl: 96px;
-  --space-4xl: 144px;
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
-  --dur-long: 420ms;
-  --container: 1440px;
-  --gutter: 64px;
-  --gap-columns: 32px;
-  --section-gap-s: 120px;
-  --section-gap: 144px;
-  --section-gap-l: 176px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  --dur-micro: 130ms;
+  --dur-short: 210ms;
+  --dur-long: 340ms;
+
+  --container: 1280px;
+  --gutter: 24px;
+
   --z-base: 1;
   --z-raised: 10;
   --z-dropdown: 100;
@@ -88,79 +93,81 @@
   --z-modal: 400;
   --z-toast: 500;
   --z-tooltip: 600;
-  --shade: 32% 0.03 50;
-  --lit: 100% 0.005 80;
-  --deep: 7% 0.01 40;
-  --rule-hair: 1px;
-  --edge-stock: inset 0 1px 0 oklch(var(--lit) / 0.9), inset 0 -1px 0 oklch(var(--shade) / 0.07), 0 0 0 0.5px oklch(var(--shade) / 0.22), 0 1px 0 oklch(var(--shade) / 0.12);
-  --cast-stock: 6px 5px 10px -6px oklch(var(--shade) / 0.26);
-  --cast-stock-lift: 10px 8px 16px -8px oklch(var(--shade) / 0.28);
-  --press-groove: inset 1px 1.5px 2px oklch(var(--shade) / 0.16), inset -1px -1px 0 oklch(var(--lit) / 0.9), 0 0 0 0.5px oklch(var(--shade) / 0.2);
+
   --display-weight: 600;
-  --scrim: oklch(18% 0.01 40 / 0.54);
-  --scrim-heavy: oklch(14% 0.008 40 / 0.92);
-  --water-shadow-strength: 1;
-  --water-ripple-gain: 0.9;
+  --scrim: oklch(14% 0.02 258 / 0.48);
+  --scrim-heavy: oklch(10% 0.02 258 / 0.92);
+
+  /* Frosted Bento Elevation (Light) */
+  --bento-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.9),
+    0 1px 2px oklch(18% 0.025 258 / 0.05),
+    0 10px 28px -16px oklch(18% 0.03 258 / 0.14);
+  --bento-shadow-hover:
+    inset 0 1px 0 oklch(100% 0 0 / 0.95),
+    0 2px 6px oklch(18% 0.025 258 / 0.06),
+    0 16px 32px -16px oklch(18% 0.03 258 / 0.18);
+  --bento-btn-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.16),
+    0 1px 2px oklch(15% 0.03 258 / 0.18),
+    0 4px 12px -4px oklch(15% 0.03 258 / 0.24);
+  --bento-accent-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.22),
+    0 2px 6px oklch(55% 0.21 260 / 0.26),
+    0 8px 18px -8px oklch(55% 0.21 260 / 0.42);
+  --bento-groove-shadow:
+    inset 0 1px 2px oklch(18% 0.025 258 / 0.08);
+  --bento-mesh-1: oklch(72% 0.14 250 / 0.12);
+  --bento-mesh-2: oklch(76% 0.12 185 / 0.10);
 }
 
 html.dark {
-  --color-paper: oklch(14% 0.008 45);
-  --color-paper-2: oklch(17.5% 0.009 45);
-  --color-paper-3: oklch(21% 0.010 45);
-  --color-cotton: oklch(18.5% 0.009 45);
-  --color-desk: oklch(13% 0.008 45);
-  --color-ink: oklch(93% 0.006 55);
-  --color-ink-2: oklch(82% 0.008 52);
-  --color-muted: oklch(68% 0.010 50);
-  --color-print: oklch(92% 0.006 55);
-  --color-rule: oklch(28% 0.010 45);
-  --color-rule-2: oklch(34% 0.012 45);
-  --color-board: oklch(92% 0.006 55);
-  --color-board-type: oklch(14% 0.008 45);
-  --color-accent: oklch(76% 0.115 30);
-  --color-accent-ink: oklch(16% 0.010 38);
-  --color-accent-2: oklch(68% 0.145 29);
-  --color-focus: oklch(72% 0.15 30);
-  --color-paid: oklch(70% 0.14 33);
-  /* Water, moonlit sea: deep navy, cool silver glint, crests catching moonlight */
-  --color-water-sky: oklch(66% 0.07 245);
-  --color-water-body: oklch(48% 0.09 228);
-  --color-water-deep: oklch(31% 0.06 245);
-  --color-water-glint: oklch(97% 0.02 250);
-  --color-water-caustic: oklch(82% 0.07 200);
-  --color-water-shadow: oklch(88% 0.03 240);
-  --color-water-crest: oklch(84% 0.06 215);
-  --color-water-trough: oklch(30% 0.06 248);
-  --color-error: oklch(68% 0.17 27);
-  --color-success: oklch(68% 0.12 150);
-  --color-warning: oklch(74% 0.13 75);
-  --shadow-card: none;
-  --edge-stock: inset 0 0 0 1px var(--color-rule);
-  --cast-stock: 0 0 0 0 transparent;
-  --cast-stock-lift: inset 0 0 0 1px var(--color-rule-2);
-  --press-groove: inset 0 1px 2px oklch(8% 0.008 45 / 0.6), 0 0 0 1px var(--color-rule);
-  --scrim: oklch(8% 0.006 40 / 0.72);
-  --scrim-heavy: oklch(8% 0.006 40 / 0.94);
-  /* At night the contact shadow reads as a faint reflection on the gloss */
-  --water-shadow-strength: 0.4;
-  --water-ripple-gain: 1;
-}
+  --color-desk: oklch(13% 0.018 258);
+  --color-cotton: oklch(18.5% 0.020 258 / 0.78);
+  --color-paper: oklch(16.5% 0.018 258);
+  --color-paper-2: oklch(22% 0.022 258);
+  --color-paper-3: oklch(26.5% 0.024 258);
+  --color-sandbox-canvas: oklch(15% 0.018 258);
 
-@media (max-width: 60rem) {
-  :root {
-    --gutter: 24px;
-    --section-gap-s: 80px;
-    --section-gap: 96px;
-    --section-gap-l: 120px;
-  }
-}
+  --color-ink: oklch(96% 0.006 255);
+  --color-ink-2: oklch(82% 0.012 252);
+  --color-print: oklch(95% 0.006 255);
+  --color-muted: oklch(67% 0.016 250);
+  --color-rule: oklch(100% 0 0 / 0.09);
+  --color-rule-2: oklch(100% 0 0 / 0.16);
 
-@media (max-width: 40rem) {
-  :root {
-    --gutter: 16px;
-    --section-gap-s: 56px;
-    --section-gap: 72px;
-    --section-gap-l: 96px;
-    --gap-columns: 16px;
-  }
+  --color-accent: oklch(68% 0.17 256);
+  --color-accent-ink: oklch(13% 0.018 258);
+  --color-accent-2: oklch(74% 0.15 254);
+  --color-focus: oklch(70% 0.17 256);
+  --color-board: oklch(96% 0.006 255);
+  --color-board-type: oklch(15% 0.020 258);
+  --color-paid: oklch(70% 0.17 256);
+  --color-sync: oklch(72% 0.14 180);
+
+  --color-error: oklch(68% 0.19 25);
+  --color-success: oklch(70% 0.14 158);
+  --color-warning: oklch(76% 0.14 75);
+
+  --scrim: oklch(6% 0.014 258 / 0.72);
+  --scrim-heavy: oklch(5% 0.014 258 / 0.94);
+
+  --bento-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.07),
+    0 1px 2px oklch(0% 0 0 / 0.35),
+    0 12px 28px -14px oklch(0% 0 0 / 0.55);
+  --bento-shadow-hover:
+    inset 0 1px 0 oklch(100% 0 0 / 0.11),
+    0 2px 8px oklch(0% 0 0 / 0.4),
+    0 18px 36px -14px oklch(0% 0 0 / 0.65);
+  --bento-btn-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.2),
+    0 2px 8px -2px oklch(0% 0 0 / 0.45);
+  --bento-accent-shadow:
+    inset 0 1px 0 oklch(100% 0 0 / 0.25),
+    0 4px 16px -4px oklch(68% 0.17 256 / 0.42);
+  --bento-groove-shadow:
+    inset 0 1px 3px oklch(0% 0 0 / 0.4);
+  --bento-mesh-1: oklch(54% 0.18 260 / 0.14);
+  --bento-mesh-2: oklch(58% 0.14 185 / 0.10);
 }

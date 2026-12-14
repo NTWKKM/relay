@@ -165,10 +165,10 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
       <div
         role="status"
         aria-label={decision === 'redirect_login' ? 'Redirecting to login' : 'Checking authentication'}
-        className="min-h-dvh bg-desk text-ink flex flex-col items-center justify-center gap-3 p-6"
+        className="min-h-dvh bento-bg text-ink flex flex-col items-center justify-center gap-3 p-6"
       >
-        <div className="w-7 h-7 rounded-full border-2 border-rule-2 border-t-ink animate-spin keep-motion" />
-        <p className="text-xs text-muted">
+        <div className="w-8 h-8 rounded-full border-2 border-rule-2 border-t-accent animate-spin" />
+        <p className="text-xs font-medium text-muted">
           {decision === 'redirect_login' ? 'Redirecting to sign in...' : 'Verifying session...'}
         </p>
       </div>
@@ -238,18 +238,24 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
     }
 
     return (
-      <div className="min-h-dvh bg-desk text-ink flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-card coral-stock p-6 sm:p-8 space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-input bg-paper-2 flex items-center justify-center shrink-0">
+      <div className="min-h-dvh bento-bg text-ink flex items-center justify-center p-6">
+        <div className="w-full max-w-md rounded-bento bento-card p-6 sm:p-8 space-y-5">
+          <div className="flex items-start gap-3.5">
+            <div
+              className={`w-10 h-10 rounded-tile border flex items-center justify-center shrink-0 ${
+                isRejected || isUnverified
+                  ? 'bg-error/10 border-error/25 text-error'
+                  : 'bg-warning/10 border-warning/25 text-warning'
+              }`}
+            >
               {isRejected || isUnverified ? (
-                <ShieldAlert className="w-4 h-4 text-error" aria-hidden="true" />
+                <ShieldAlert className="w-5 h-5" aria-hidden="true" />
               ) : (
-                <Clock className="w-4 h-4 text-warning" aria-hidden="true" />
+                <Clock className="w-5 h-5" aria-hidden="true" />
               )}
             </div>
             <div className="space-y-1 min-w-0">
-              <h1 className="font-display text-lg font-semibold tracking-tight text-ink">
+              <h1 className="font-display text-lg font-bold tracking-tight text-ink">
                 {isRejected
                   ? 'Access denied'
                   : isUnverified
@@ -257,12 +263,12 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
                     : 'Waiting for approval'}
               </h1>
               <p className="text-xs text-muted break-all">
-                Signed in as <span className="font-outlier text-ink">{user?.email}</span>
+                Signed in as <span className="font-outlier text-ink font-medium">{user?.email}</span>
               </p>
             </div>
           </div>
 
-          <p className="text-sm text-ink-2 leading-relaxed">
+          <p className="text-sm text-ink-2 leading-relaxed bento-tile p-3.5">
             {isRejected
               ? 'This account is not authorized to access Relay. Please contact an administrator.'
               : isUnverified
@@ -271,7 +277,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
           </p>
 
           {actionMessage && (
-            <p className="text-xs text-ink-2 bg-paper-2 border border-rule rounded-input px-3 py-2">
+            <p className="text-xs text-ink-2 bento-tile px-3.5 py-2.5">
               {actionMessage}
             </p>
           )}
@@ -279,7 +285,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
           {requestError && (
             <p
               role="alert"
-              className="text-xs text-error bg-paper-2 border border-error/30 rounded-input px-3 py-2"
+              className="text-xs text-error bg-error/10 border border-error/30 rounded-tile px-3.5 py-2.5"
             >
               {requestError}
             </p>
@@ -292,7 +298,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
                   type="button"
                   disabled={actionBusy !== null}
                   onClick={() => void handleResendVerification()}
-                  className="coral-btn-secondary h-9 px-3.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bento-btn-secondary h-9 px-3.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Resend email</span>
@@ -301,7 +307,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
                   type="button"
                   disabled={actionBusy !== null}
                   onClick={() => void handleRefreshVerification()}
-                  className="coral-btn-ink h-9 px-3.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bento-btn-accent h-9 px-3.5 rounded-input text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Refresh</span>
@@ -314,7 +320,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
                 type="button"
                 disabled={actionBusy !== null}
                 onClick={() => void handleRetryAccessRequest()}
-                className="coral-btn-ink h-9 px-3.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="bento-btn-accent h-9 px-3.5 rounded-input text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Retry</span>
@@ -324,7 +330,7 @@ export function AuthGuard({ children, redirectTo = '/login' }: AuthGuardProps) {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="coral-btn-secondary h-9 px-3.5 rounded-input text-xs font-medium text-ink-2 flex items-center gap-1.5 cursor-pointer"
+              className="bento-btn-secondary h-9 px-3.5 rounded-input text-xs font-medium text-ink-2 flex items-center gap-1.5 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Sign out</span>

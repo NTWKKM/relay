@@ -1,9 +1,3 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 2/3, seed cross-device-clipboard-screenshot-file-6c3c·3b81fe68·2026-11-27·r0) · redesign: full
- * nav: sticky bottom dock · signature: cotton drop composer with sliding-groove filter strip · states: loading, empty, error, full · modes: light+dark
- * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, kept tactile letterpress shadows only in light mode and removed backdrop blur · modes: light+dark */
-/* Hallmark · reworded "NTW Relay" to "Relay" · user requested brand rename */
-/* Hallmark · waive 28b · video only mounts inside on-demand fullscreen modal, never LCP · user-uploaded video blobs have no precomputed poster frame */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
@@ -18,136 +12,159 @@
   html {
     font-family: var(--font-body);
     scrollbar-width: thin;
-    scrollbar-color: var(--color-muted) var(--color-paper);
-    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .coral-bottom-dock {
-    padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom, 0px));
+    scrollbar-color: var(--color-muted) transparent;
+    scroll-padding-top: 4.5rem;
   }
 
   body {
-    background: var(--color-desk);
+    background-color: var(--color-desk);
     color: var(--color-ink);
-    letter-spacing: 0.002em;
-  }
-
-  .dark body {
-    font-weight: 350;
-    letter-spacing: 0.01em;
   }
 }
 
-/* Coral tactile stationery surfaces — still-water motion */
-.coral-stock {
-  background-color: var(--color-cotton);
-  color: var(--color-print);
-  box-shadow: var(--edge-stock), var(--cast-stock);
+/* Subtle atmospheric Bento canvas mesh */
+.bento-bg {
+  background-color: var(--color-desk);
+  background-image:
+    radial-gradient(60rem 36rem at 12% -8%, var(--bento-mesh-1), transparent 60%),
+    radial-gradient(52rem 32rem at 88% -6%, var(--bento-mesh-2), transparent 58%);
+  background-attachment: fixed;
+}
+
+@layer components {
+  /* Frosted Bento Card Surface */
+  .bento-card {
+    background-color: var(--color-cotton);
+    color: var(--color-ink);
+    border: 1px solid var(--color-rule);
+    box-shadow: var(--bento-shadow);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    transition:
+      border-color var(--dur-short) var(--ease-stream),
+      box-shadow var(--dur-short) var(--ease-stream),
+      transform var(--dur-short) var(--ease-stream),
+      background-color var(--dur-short) var(--ease-stream);
+  }
+
+  .bento-card-interactive:hover {
+    border-color: var(--color-rule-2);
+    box-shadow: var(--bento-shadow-hover);
+  }
+}
+
+/* Sticky Frosted Top Bar */
+.bento-topbar {
+  background-color: color-mix(in oklab, var(--color-desk) 74%, transparent);
+  border-bottom: 1px solid var(--color-rule);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+/* Nested Inner Bento Tile */
+.bento-tile {
+  background-color: color-mix(in oklab, var(--color-paper-2) 72%, transparent);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-tile);
   transition:
-    box-shadow var(--dur-short) var(--ease-stream),
-    transform var(--dur-short) var(--ease-stream),
-    border-color var(--dur-short) var(--ease-stream);
+    border-color var(--dur-micro) var(--ease-stream),
+    background-color var(--dur-micro) var(--ease-stream);
 }
 
-.coral-stock-interactive:hover {
-  border-color: var(--color-rule-2);
+/* Recessed Segmented Groove */
+.bento-groove {
+  background-color: color-mix(in oklab, var(--color-paper-2) 85%, transparent);
+  border: 1px solid var(--color-rule);
+  box-shadow: var(--bento-groove-shadow);
 }
 
-.coral-groove {
-  background-color: var(--color-paper-2);
-  box-shadow: var(--press-groove);
-}
-
-.coral-btn-ink {
+/* Primary High-Contrast Ink Button */
+.bento-btn-primary {
   background-color: var(--color-board);
   color: var(--color-board-type);
-  box-shadow: var(--cast-stock);
+  box-shadow: var(--bento-btn-shadow);
   transition:
-    background-color var(--dur-micro) var(--ease-stream),
-    transform var(--dur-short) var(--ease-stream),
+    transform var(--dur-micro) var(--ease-stream),
     box-shadow var(--dur-short) var(--ease-stream),
+    opacity var(--dur-micro) var(--ease-stream),
+    background-color var(--dur-micro) var(--ease-stream);
+}
+
+.bento-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.bento-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Accent Action Button */
+.bento-btn-accent {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: var(--bento-accent-shadow);
+  transition:
+    transform var(--dur-micro) var(--ease-stream),
+    box-shadow var(--dur-short) var(--ease-stream),
+    filter var(--dur-micro) var(--ease-stream),
     opacity var(--dur-micro) var(--ease-stream);
 }
 
-.coral-btn-ink:hover:not(:disabled) {
-  transform: translateY(-1.5px);
-  box-shadow: var(--cast-stock-lift);
+.bento-btn-accent:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
 
-.coral-btn-ink:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+.bento-btn-accent:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
 }
 
-.coral-btn-secondary {
-  background-color: transparent;
-  color: var(--color-print);
+/* Secondary Ghost/Bordered Button */
+.bento-btn-secondary {
+  background-color: color-mix(in oklab, var(--color-paper) 70%, transparent);
+  color: var(--color-ink);
   border: 1px solid var(--color-rule-2);
   transition:
     background-color var(--dur-micro) var(--ease-stream),
     border-color var(--dur-micro) var(--ease-stream),
-    transform var(--dur-short) var(--ease-stream),
+    transform var(--dur-micro) var(--ease-stream),
     color var(--dur-micro) var(--ease-stream);
 }
 
-.coral-btn-secondary:hover:not(:disabled) {
+.bento-btn-secondary:hover:not(:disabled) {
   background-color: var(--color-paper-2);
   border-color: var(--color-muted);
 }
 
-.coral-btn-secondary:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+.bento-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
-/* Still-water breathing for loading skeletons */
-@keyframes relay-tide {
+/* Subtle Loading Shimmer */
+@keyframes bento-pulse {
   0%, 100% {
-    opacity: 0.5;
+    opacity: 0.45;
   }
   50% {
     opacity: 0.85;
   }
 }
 
-.relay-tide {
-  animation: relay-tide 2.6s var(--ease-orbit) infinite;
-}
-
-/* A single slow ripple under the drag-and-drop overlay */
-@keyframes relay-ripple {
-  0% {
-    opacity: 0.5;
-    transform: scale(0.4);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-
-.relay-ripple {
-  position: absolute;
-  width: 12rem;
-  height: 4rem;
-  border-radius: 50%;
-  border: 1px solid var(--color-accent-2);
-  animation: relay-ripple 2.4s var(--ease-out) infinite;
+.bento-shimmer {
+  animation: bento-pulse 2s var(--ease-in-out) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .relay-tide,
-  .relay-ripple {
+  .bento-shimmer {
     animation: none;
-  }
-
-  .relay-ripple {
-    display: none;
   }
 }
 
 /* Auto-sizing textarea using native CSS field-sizing */
 .mwg-autogrow {
   field-sizing: content;
-  min-height: 5.25rem;
+  min-height: 4.75rem;
   max-height: 16rem;
 }
 
@@ -207,25 +224,30 @@ dialog.mwg-dialog[open] {
 
 dialog.mwg-dialog::backdrop {
   background: transparent;
+  backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
   transition:
     background-color var(--dur-short) var(--ease-out),
+    backdrop-filter var(--dur-short) var(--ease-out),
     overlay var(--dur-short) allow-discrete,
     display var(--dur-short) allow-discrete;
 }
 
 dialog.mwg-dialog[open]::backdrop {
   background: var(--scrim);
+  backdrop-filter: blur(6px);
 }
 
 dialog.mwg-dialog.mwg-dialog-fullscreen[open]::backdrop {
   background: var(--scrim-heavy);
+  backdrop-filter: blur(12px);
 }
 
 @starting-style {
   dialog.mwg-dialog[open]::backdrop {
     background: transparent;
+    backdrop-filter: blur(0px);
   }
 }
 

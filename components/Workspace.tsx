@@ -10,15 +10,18 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { RELAY_BURST } from '@/lib/relay-motion';
+import { RELAY_SEND } from '@/lib/relay-motion';
 import {
   Cloud,
   CloudOff,
+  HardDrive,
+  Inbox,
   LogOut,
   Moon,
   QrCode,
   Search,
   Shield,
+  Sparkles,
   Sun,
   Trash2,
   X,
@@ -26,6 +29,7 @@ import {
 import { useAuthUser } from './AuthGuard';
 import { useMaterialTheme } from './ThemeProvider';
 import { DropComposer } from './DropComposer';
+import { BatchDropCard } from './BatchDropCard';
 import { DropCard } from './DropCard';
 import { FilePreviewModal } from './FilePreviewModal';
 import { ImageLightbox } from './ImageLightbox';
@@ -57,9 +61,11 @@ import {
   estimateDropRawBytes,
   filterDrops,
   formatBytes,
+  generateBatchId,
   generateDropId,
   getOldDropIds,
   getQrPayload,
+  groupDropsIntoFeedEntries,
   looksLikeCode,
   sanitizeFileName,
   SPARK_STORAGE_QUOTA_BYTES,
@@ -128,7 +134,7 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
     if (relayBurstKey <= 0) return;
     const timer = window.setTimeout(() => {
       setClearedRelayFeedKey(relayBurstKey);
-    }, RELAY_BURST.total * 1000 + 1500);
+    }, RELAY_SEND.highlightWindow * 1000);
     return () => window.clearTimeout(timer);
   }, [relayBurstKey]);
   const [loadingCloudFeed, setLoadingCloudFeed] = useState(isCloudSynced);
@@ -227,29 +233,42 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
       if (files.length === 0) return;
       setSyncNotice(null);
       const relayedIds: string[] = [];
+      const batchId = files.length >= 2 ? generateBatchId() : undefined;
+      const batchBaseMs = Date.now();
+      const MAX_CONCURRENT_UPLOADS = 3;
 
-      await Promise.all(
-        files.map(async (file) => {
-          const taskId = generateDropId();
-          const safeName = sanitizeFileName(file.name || 'dropped-file');
+      const entries = files.map((file, idx) => ({
+        file,
+        idx,
+        taskId: generateDropId(),
+        safeName: sanitizeFileName(file.name || 'dropped-file'),
+      }));
+
+      setUploads((prev) => [
+        ...prev,
+        ...entries.map(({ taskId, safeName, file }) => ({
+          id: taskId,
+          fileName: safeName,
+          fileSize: file.size,
+          bytesTransferred: 0,
+          progress: 0,
+          speedBps: 0,
+          status: 'uploading' as const,
+        })),
+      ]);
+
+      let nextCursor = 0;
+      const runWorker = async () => {
+        while (nextCursor < entries.length) {
+          const current = entries[nextCursor];
+          nextCursor += 1;
+          const { file, idx, taskId, safeName } = current;
           const startedAt = Date.now();
-
-          setUploads((prev) => [
-            ...prev,
-            {
-              id: taskId,
-              fileName: safeName,
-              fileSize: file.size,
-              bytesTransferred: 0,
-              progress: 0,
-              speedBps: 0,
-              status: 'uploading',
-            },
-          ]);
 
           try {
             if (isCloudSynced && firebaseUser) {
               const dropId = await uploadCloudFileDrop(firebaseUser.uid, file, {
+                batchId,
                 onProgress: ({ bytesTransferred, progress, speedBps }) => {
                   setUploads((prev) =>
                     prev.map((t) =>
@@ -295,7 +314,8 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
                 fileSize: file.size,
                 mimeType: file.type || 'application/octet-stream',
                 downloadUrl: dataUrl,
-                createdAtMs: Date.now(),
+                ...(batchId ? { batchId } : {}),
+                createdAtMs: batchBaseMs + idx,
                 isLocalOnly: true,
               };
 
@@ -327,8 +347,11 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
               )
             );
           }
-        })
-      );
+        }
+      };
+
+      const workerCount = Math.min(MAX_CONCURRENT_UPLOADS, entries.length);
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
 
       if (relayedIds.length > 0) {
         markRelayed(relayedIds);
@@ -400,6 +423,35 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
           if (it.id === item.id) revokeBlobUrl(it.downloadUrl);
         }
         return prev.filter((it) => it.id !== item.id);
+      });
+    },
+    [isCloudSynced]
+  );
+
+  const handleDeleteBatch = useCallback(
+    async (batchItems: DropItem[]) => {
+      if (batchItems.length === 0) return;
+      if (isCloudSynced) {
+        for (const it of batchItems) {
+          await deleteCloudDrop(it);
+        }
+        return;
+      }
+
+      const targetIds = new Set(batchItems.map((it) => it.id));
+      const persisted = getLocalDemoSnapshot();
+      const next = persisted.filter((it) => !targetIds.has(it.id));
+      if (next.length !== persisted.length) {
+        const saved = saveLocalDemoItems(next);
+        if (!saved.ok) {
+          throw new Error(saved.error ?? 'Failed to delete batch.');
+        }
+      }
+      setSessionLargeLocalItems((prev) => {
+        for (const it of prev) {
+          if (targetIds.has(it.id)) revokeBlobUrl(it.downloadUrl);
+        }
+        return prev.filter((it) => !targetIds.has(it.id));
       });
     },
     [isCloudSynced]
@@ -505,6 +557,11 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
     [items, filterTab, searchQuery]
   );
 
+  const feedEntries = useMemo(
+    () => groupDropsIntoFeedEntries(filteredItems),
+    [filteredItems]
+  );
+
   const counts = useMemo(() => {
     const tally = { all: items.length, text: 0, image: 0, file: 0 };
     for (const item of items) {
@@ -536,20 +593,120 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
       : 0;
 
   return (
-    <div className="h-dvh bg-desk text-ink flex flex-col overflow-hidden">
-      <div className="flex-1 overflow-y-auto overflow-x-hidden">
-        <main className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="min-h-dvh text-ink flex flex-col">
+      {/* Sticky Frosted Top Header */}
+      <header className="sticky top-0 z-30 bento-topbar">
+        <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-tile bg-accent/12 border border-accent/25 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-display text-sm sm:text-base font-bold tracking-tight text-ink whitespace-nowrap">
+                Relay
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-pill text-[11px] font-medium border min-w-0 ${
+                  isCloudSynced
+                    ? 'bg-sync/10 border-sync/25 text-ink-2'
+                    : 'bg-paper-2 border-rule text-muted'
+                }`}
+              >
+                {isCloudSynced ? (
+                  <>
+                    <Cloud className="w-3 h-3 text-sync shrink-0" aria-hidden="true" />
+                    <span className="truncate max-w-[92px] sm:max-w-[170px]">
+                      {firebaseUser?.email}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <CloudOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap">Sandbox</span>
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenAppQr}
+              aria-label="Mobile QR"
+              className="bento-btn-primary h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                <span className="hidden sm:inline">Phone </span>QR
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              className="h-9 w-9 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-muted hover:text-ink active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0"
+            >
+              {theme === 'light' ? (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+
+            {isCloudSynced && isAdmin && (
+              <Link
+                href="/admin"
+                aria-label="Allowlist Admin"
+                title="Allowlist Admin"
+                className="h-9 px-2.5 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-xs font-medium text-muted hover:text-ink transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Admin</span>
+              </Link>
+            )}
+
+            {isCloudSynced ? (
+              <button
+                type="button"
+                onClick={() => void signOutUser()}
+                aria-label="Sign out"
+                title="Sign out"
+                className="h-9 px-2.5 rounded-input border border-transparent hover:border-rule hover:bg-paper-2 text-xs font-medium text-muted hover:text-ink transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
+            ) : (
+              isFirebaseConfigured && (
+                <Link
+                  href="/login"
+                  className="bento-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center whitespace-nowrap shrink-0"
+                >
+                  Sign in
+                </Link>
+              )
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Focused Single-Column Bento Workspace */}
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
         <h1 className="sr-only">Relay</h1>
+
         {/* Email verification prompt (only shown when actually unverified) */}
         {isCloudSynced && firebaseUser && !firebaseUser.emailVerified && (
-          <div className="rounded-card coral-stock border border-warning/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-warning">
-            <span className="font-medium">Verify your email to sync writes.</span>
+          <div className="rounded-bento bento-card border-warning/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-warning">
+            <span className="font-medium">Verify your email to enable cloud sync writes.</span>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => void handleSendVerification()}
                 disabled={verifyingEmail}
-                className="coral-btn-ink h-8 px-3 rounded-input font-medium cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="bento-btn-primary h-8 px-3 rounded-input font-medium cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
                 Send link
               </button>
@@ -557,7 +714,7 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
                 type="button"
                 onClick={() => void handleRefreshVerification()}
                 disabled={verifyingEmail}
-                className="coral-btn-secondary h-8 px-3 rounded-input font-medium cursor-pointer whitespace-nowrap disabled:opacity-50"
+                className="bento-btn-secondary h-8 px-3 rounded-input font-medium cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
                 Refresh
               </button>
@@ -565,7 +722,7 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
           </div>
         )}
 
-        {/* Unified Composer + Full-Surface Drop Zone */}
+        {/* Unified Bento Composer + Full-Surface Drop Zone */}
         <DropComposer
           onSendText={handleSendText}
           onUploadFiles={handleUploadFiles}
@@ -577,13 +734,13 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
         {(syncNotice || syncError) && (
           <div
             role="status"
-            className={`rounded-input px-3.5 py-2 text-xs flex items-center justify-between gap-3 border ${
+            className={`rounded-tile px-4 py-2.5 text-xs flex items-center justify-between gap-3 border backdrop-blur-md ${
               syncError
-                ? 'bg-paper-2 border-error/30 text-error'
-                : 'bg-cotton border-rule text-ink-2'
+                ? 'bg-error/10 border-error/30 text-error'
+                : 'bento-card text-ink-2'
             }`}
           >
-            <span className="break-words">{syncError || syncNotice}</span>
+            <span className="break-words font-medium">{syncError || syncNotice}</span>
             <button
               type="button"
               onClick={() => {
@@ -600,127 +757,179 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
 
         {/* Feed Section */}
         <section aria-label="Drops stream" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Segmented Filter Tabs with Sliding Cotton Pill */}
-            <div
-              role="tablist"
-              aria-label="Filter items"
-              className="coral-groove flex items-center gap-0.5 p-1 rounded-card overflow-x-auto"
-            >
-              {FILTER_TABS.map((t) => {
-                const active = filterTab === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFilterTab(t.key)}
-                    className={`relative h-8 px-3 rounded-input text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                      active ? 'text-ink' : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="relay-filter-pill"
-                        transition={{ type: 'spring', stiffness: 320, damping: 30, mass: 0.85 }}
-                        className="absolute inset-0 rounded-input bg-cotton shadow-card"
-                      />
-                    )}
-                    <span className="relative z-10">{t.label}</span>
-                    <span className="relative z-10 text-xs text-muted tabular-nums">
-                      {counts[t.key]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Search & Native Popover Cleanup */}
-            <div className="flex items-center gap-2 flex-1 sm:flex-initial sm:justify-end">
-              <div className="relative flex-1 sm:w-52">
-                <Search
-                  className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <label htmlFor="feed-search" className="sr-only">
-                  Search drops
-                </label>
-                <input
-                  id="feed-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search..."
-                  className="mwg-input w-full h-9 rounded-input bg-cotton border border-muted pl-8 pr-7 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-focus transition-colors"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded-input flex items-center justify-center text-muted hover:text-ink cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                )}
+          {/* Bento Control Bar: Filters + Search + Clear + Storage Meter */}
+          <div className="rounded-bento bento-card p-3 sm:p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              {/* Segmented Filter Tabs with Sliding Pill */}
+              <div
+                role="tablist"
+                aria-label="Filter items"
+                className="bento-groove flex items-center gap-0.5 p-1 rounded-tile overflow-x-auto"
+              >
+                {FILTER_TABS.map((t) => {
+                  const active = filterTab === t.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFilterTab(t.key)}
+                      className={`relative h-8 px-3 rounded-[9px] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                        active ? 'text-ink' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="relay-filter-pill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+                          className="absolute inset-0 rounded-[9px] bg-paper border border-rule shadow-card"
+                        />
+                      )}
+                      <span className="relative z-10">{t.label}</span>
+                      <span
+                        className={`relative z-10 text-[11px] font-outlier tabular-nums ${
+                          active ? 'text-accent font-semibold' : 'text-muted'
+                        }`}
+                      >
+                        {counts[t.key]}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Native Popover API trigger & top-layer menu (zero click-outside JS listeners) */}
-              <button
-                type="button"
-                popoverTarget="cleanup-popover"
-                disabled={items.length === 0 || cleaningUp}
-                className="mwg-popover-trigger coral-btn-secondary h-9 px-3 rounded-card text-xs font-medium text-ink-2 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{cleaningUp ? 'Clearing...' : 'Clear'}</span>
-              </button>
+              {/* Search & Native Popover Cleanup */}
+              <div className="flex items-center gap-2 flex-1 sm:flex-initial sm:justify-end">
+                <div className="relative flex-1 sm:w-52">
+                  <Search
+                    className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="feed-search" className="sr-only">
+                    Search drops
+                  </label>
+                  <input
+                    id="feed-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search drops..."
+                    className="mwg-input w-full h-9 rounded-input bg-paper border border-rule-2 pl-8 pr-7 text-xs sm:text-sm text-ink placeholder:text-muted focus:border-focus transition-colors"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded-input flex items-center justify-center text-muted hover:text-ink cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Native Popover API trigger & top-layer menu */}
+                <button
+                  type="button"
+                  popoverTarget="cleanup-popover"
+                  disabled={items.length === 0 || cleaningUp}
+                  className="mwg-popover-trigger bento-btn-secondary h-9 px-3 rounded-input text-xs font-medium text-ink-2 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{cleaningUp ? 'Clearing...' : 'Clear'}</span>
+                </button>
+
+                <div
+                  id="cleanup-popover"
+                  ref={cleanupPopoverRef}
+                  popover="auto"
+                  role="menu"
+                  aria-label="Clear items"
+                  className="mwg-popover"
+                >
+                  <div className="w-56 rounded-card bento-card p-1.5 space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleCleanup('24h')}
+                      className="w-full px-3 py-2 rounded-input text-left text-xs text-ink hover:bg-paper-2 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <span>Older than 24h</span>
+                      <span className="text-xs font-outlier text-muted tabular-nums">
+                        {olderThan24hCount}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleCleanup('7d')}
+                      className="w-full px-3 py-2 rounded-input text-left text-xs text-ink hover:bg-paper-2 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <span>Older than 7d</span>
+                      <span className="text-xs font-outlier text-muted tabular-nums">
+                        {olderThan7dCount}
+                      </span>
+                    </button>
+                    <div className="my-1 border-t border-rule" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleCleanup('all')}
+                      className="w-full px-3 py-2 rounded-input text-left text-xs font-medium text-error hover:bg-error/10 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <span>Clear all</span>
+                      <span className="text-xs font-outlier opacity-80 tabular-nums">
+                        {items.length}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Storage & Limit Footer inside Control Bento */}
+            <div className="pt-2.5 border-t border-rule flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+              <div className="flex items-center gap-2">
+                <HardDrive className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+                <span>Max 10 MB/file</span>
+              </div>
 
               <div
-                id="cleanup-popover"
-                ref={cleanupPopoverRef}
-                popover="auto"
-                role="menu"
-                aria-label="Clear items"
-                className="mwg-popover"
+                className="flex items-center gap-2.5 font-outlier tabular-nums"
+                title={
+                  !isCloudSynced
+                    ? `Local sandbox usage: ${formatBytes(storageUsage.usedBytes)} / 1 GB`
+                    : storageReady
+                      ? `Shared project storage across all accounts: ${formatBytes(storageUsage.usedBytes)} / 1 GB`
+                      : globalStorageStatus === 'unavailable'
+                        ? 'Shared project storage usage unavailable'
+                        : 'Loading shared project storage usage'
+                }
               >
-                <div className="w-52 rounded-card coral-stock p-1.5 space-y-0.5">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleCleanup('24h')}
-                    className="w-full px-3 py-2 rounded-input text-left text-xs text-ink hover:bg-paper-2 flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span>Older than 24h</span>
-                    <span className="text-xs text-muted tabular-nums">
-                      {olderThan24hCount}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleCleanup('7d')}
-                    className="w-full px-3 py-2 rounded-input text-left text-xs text-ink hover:bg-paper-2 flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span>Older than 7d</span>
-                    <span className="text-xs text-muted tabular-nums">
-                      {olderThan7dCount}
-                    </span>
-                  </button>
-                  <div className="my-1 border-t border-rule" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleCleanup('all')}
-                    className="w-full px-3 py-2 rounded-input text-left text-xs text-error hover:bg-paper-2 flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span>Clear all</span>
-                    <span className="text-xs opacity-80 tabular-nums">
-                      {items.length}
-                    </span>
-                  </button>
+                <div
+                  role="meter"
+                  aria-label={isCloudSynced ? 'Shared storage usage across all accounts' : 'Local storage usage'}
+                  aria-valuemin={0}
+                  aria-valuemax={storageUsage.quotaBytes}
+                  aria-valuenow={storageReady ? storageUsage.usedBytes : undefined}
+                  aria-valuetext={
+                    storageReady
+                      ? `${formatBytes(storageUsage.usedBytes)} of 1 GB`
+                      : globalStorageStatus === 'unavailable'
+                        ? 'Storage usage unavailable'
+                        : 'Loading storage usage'
+                  }
+                  className="w-20 sm:w-24 h-1.5 rounded-pill bg-paper-2 overflow-hidden"
+                >
+                  <div
+                    className={`h-full w-full origin-left rounded-pill transition-transform duration-300 ${storageBarFillClass}`}
+                    style={{ transform: `scaleX(${storageScale})` }}
+                  />
                 </div>
+                <span className="whitespace-nowrap">
+                  {storageReady ? `${formatBytes(storageUsage.usedBytes)} / 1 GB` : '— / 1 GB'}
+                </span>
               </div>
             </div>
           </div>
@@ -731,21 +940,26 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  style={{ animationDelay: `${i * 180}ms` }}
-                  className="h-28 rounded-card coral-stock relay-tide"
+                  style={{ animationDelay: `${i * 150}ms` }}
+                  className="h-28 rounded-bento bento-card bento-shimmer"
                 />
               ))}
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="rounded-card coral-stock py-14 px-6 text-center space-y-2">
-              <p className="font-display text-base font-semibold text-ink">
-                {items.length === 0 ? 'No drops yet' : 'No matches'}
-              </p>
-              <p className="text-xs text-muted">
-                {items.length === 0
-                  ? 'Paste, type, or drop a file above.'
-                  : 'Clear search or switch tabs.'}
-              </p>
+            <div className="rounded-bento bento-card py-14 px-6 text-center space-y-3">
+              <div className="w-11 h-11 rounded-tile bg-paper-2 border border-rule mx-auto flex items-center justify-center text-muted">
+                <Inbox className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <p className="font-display text-base font-semibold text-ink">
+                  {items.length === 0 ? 'Your relay stream is empty' : 'No matching drops'}
+                </p>
+                <p className="text-xs text-muted">
+                  {items.length === 0
+                    ? 'Paste a snippet, drop files above, or scan Phone QR to send from mobile.'
+                    : 'Try clearing your search query or switching filter tabs.'}
+                </p>
+              </div>
               {items.length > 0 && (
                 <button
                   type="button"
@@ -753,9 +967,9 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
                     setFilterTab('all');
                     setSearchQuery('');
                   }}
-                  className="coral-btn-ink mt-2 h-8 px-3.5 rounded-input text-xs font-medium cursor-pointer"
+                  className="bento-btn-primary mt-1 h-8 px-4 rounded-input text-xs font-medium cursor-pointer"
                 >
-                  Reset
+                  Reset filters
                 </button>
               )}
             </div>
@@ -763,156 +977,46 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
             <div className="space-y-3" data-testid="drop-feed">
               <MotionConfig reducedMotion="user">
                 <AnimatePresence mode="popLayout">
-                  {filteredItems.map((item) => (
-                    <DropCard
-                      key={item.id}
-                      item={item}
-                      isJustRelayed={isRelayFeedCatching && justRelayedIds.has(item.id)}
-                      relayStartedAt={relayStartedAt}
-                      onDelete={handleDeleteItem}
-                      onToggleCode={handleToggleCode}
-                      onOpenQr={handleOpenItemQr}
-                      onOpenImage={setLightboxItem}
-                      onOpenPreview={setPreviewItem}
-                    />
-                  ))}
+                  {feedEntries.map((entry) =>
+                    entry.kind === 'batch' ? (
+                      <BatchDropCard
+                        key={`batch-${entry.batchId}`}
+                        batchId={entry.batchId}
+                        items={entry.items}
+                        createdAtMs={entry.createdAtMs}
+                        totalSize={entry.totalSize}
+                        isJustRelayed={
+                          isRelayFeedCatching &&
+                          entry.items.some((it) => justRelayedIds.has(it.id))
+                        }
+                        relayStartedAt={relayStartedAt}
+                        onDeleteItem={handleDeleteItem}
+                        onDeleteBatch={handleDeleteBatch}
+                        onOpenImage={setLightboxItem}
+                        onOpenPreview={setPreviewItem}
+                      />
+                    ) : (
+                      <DropCard
+                        key={entry.item.id}
+                        item={entry.item}
+                        isJustRelayed={
+                          isRelayFeedCatching && justRelayedIds.has(entry.item.id)
+                        }
+                        relayStartedAt={relayStartedAt}
+                        onDelete={handleDeleteItem}
+                        onToggleCode={handleToggleCode}
+                        onOpenQr={handleOpenItemQr}
+                        onOpenImage={setLightboxItem}
+                        onOpenPreview={setPreviewItem}
+                      />
+                    )
+                  )}
                 </AnimatePresence>
               </MotionConfig>
             </div>
           )}
         </section>
-        </main>
-      </div>
-
-      {/* Unified Bottom Dock */}
-      <footer className="shrink-0 border-t border-rule bg-paper coral-bottom-dock pt-3">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <span className="font-display text-sm font-semibold tracking-tight text-ink whitespace-nowrap shrink-0">
-              Relay
-            </span>
-
-            <div className="flex items-center gap-1.5 text-xs text-muted min-w-0">
-              {isCloudSynced ? (
-                <>
-                  <Cloud className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
-                  <span className="truncate max-w-[96px] sm:max-w-[160px] md:max-w-[200px]">
-                    {firebaseUser?.email}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="whitespace-nowrap">Local sandbox</span>
-                </>
-              )}
-            </div>
-
-            <span className="hidden lg:inline text-xs text-muted whitespace-nowrap shrink-0">
-              Max 10 MB/file
-            </span>
-
-            <div
-              className="flex items-center gap-2 text-xs text-muted tabular-nums shrink-0"
-              title={
-                !isCloudSynced
-                  ? `Local sandbox usage: ${formatBytes(storageUsage.usedBytes)} / 1 GB`
-                  : storageReady
-                    ? `Shared project storage across all accounts: ${formatBytes(storageUsage.usedBytes)} / 1 GB`
-                    : globalStorageStatus === 'unavailable'
-                      ? 'Shared project storage usage unavailable'
-                      : 'Loading shared project storage usage'
-              }
-            >
-              <div
-                role="meter"
-                aria-label={isCloudSynced ? 'Shared storage usage across all accounts' : 'Local storage usage'}
-                aria-valuemin={0}
-                aria-valuemax={storageUsage.quotaBytes}
-                aria-valuenow={storageReady ? storageUsage.usedBytes : undefined}
-                aria-valuetext={
-                  storageReady
-                    ? `${formatBytes(storageUsage.usedBytes)} of 1 GB`
-                    : globalStorageStatus === 'unavailable'
-                      ? 'Storage usage unavailable'
-                      : 'Loading storage usage'
-                }
-                className="hidden sm:block w-16 h-1.5 rounded-pill bg-paper-3 overflow-hidden"
-              >
-                <div
-                  className={`h-full w-full origin-left rounded-pill transition-transform duration-300 ${storageBarFillClass}`}
-                  style={{ transform: `scaleX(${storageScale})` }}
-                />
-              </div>
-              <span className="whitespace-nowrap">
-                {storageReady ? `${formatBytes(storageUsage.usedBytes)} / 1 GB` : '— / 1 GB'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleOpenAppQr}
-              aria-label="Mobile QR"
-              className="coral-btn-ink h-9 sm:h-8 px-2.5 sm:px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                <span className="hidden sm:inline">Mobile </span>QR
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-              className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer shrink-0"
-            >
-              {theme === 'light' ? (
-                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-
-            {isCloudSynced && isAdmin && (
-              <Link
-                href="/admin"
-                aria-label="Allowlist Admin"
-                title="Allowlist Admin"
-                className="h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Admin</span>
-              </Link>
-            )}
-
-            {isCloudSynced ? (
-              <button
-                type="button"
-                onClick={() => void signOutUser()}
-                aria-label="Sign out"
-                title="Sign out"
-                className="h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            ) : (
-              isFirebaseConfigured && (
-                <Link
-                  href="/login"
-                  className="h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center whitespace-nowrap shrink-0"
-                >
-                  Sign in
-                </Link>
-              )
-            )}
-          </div>
-        </div>
-      </footer>
+      </main>
 
       <QrModal data={qrModal} onClose={() => setQrModal(null)} />
       <ImageLightbox

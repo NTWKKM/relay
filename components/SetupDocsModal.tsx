@@ -117,11 +117,11 @@ export function SetupDocsModal({ open, onClose }: SetupDocsModalProps) {
       ariaLabelledBy="setup-docs-title"
       size="lg"
     >
-      <div className="w-full max-h-[82dvh] flex flex-col rounded-card coral-stock overflow-hidden">
+      <div className="w-full max-h-[82dvh] flex flex-col rounded-bento bento-card overflow-hidden">
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-rule">
           <h2
             id="setup-docs-title"
-            className="font-display text-lg font-semibold text-ink"
+            className="font-display text-lg font-bold text-ink"
           >
             Setup
           </h2>
@@ -129,14 +129,14 @@ export function SetupDocsModal({ open, onClose }: SetupDocsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close setup dialog"
-            className="h-9 w-9 -mr-1 rounded-input flex items-center justify-center text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors cursor-pointer"
+            className="h-9 w-9 -mr-1 rounded-input flex items-center justify-center text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-rule">
-          <div className="flex items-center gap-1 p-1 rounded-input coral-groove">
+          <div className="flex items-center gap-1 p-1 rounded-tile bento-groove">
             {(
               [
                 ['firestore', 'firestore.rules'],
@@ -150,9 +150,9 @@ export function SetupDocsModal({ open, onClose }: SetupDocsModalProps) {
                   setTab(key);
                   setCopied(false);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-input transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-[9px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   tab === key
-                    ? 'bg-paper text-ink'
+                    ? 'bg-paper text-ink shadow-card border border-rule'
                     : 'text-muted hover:text-ink'
                 }`}
               >
@@ -164,7 +164,7 @@ export function SetupDocsModal({ open, onClose }: SetupDocsModalProps) {
           <button
             type="button"
             onClick={handleCopy}
-            className="coral-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
+            className="bento-btn-secondary h-9 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
@@ -176,31 +176,30 @@ export function SetupDocsModal({ open, onClose }: SetupDocsModalProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          <pre className="rounded-input bg-paper-2 border border-rule p-4 text-xs font-outlier text-ink-2 overflow-x-auto leading-relaxed">
+          <pre className="bento-tile p-4 text-xs font-outlier text-ink-2 overflow-x-auto leading-relaxed">
             <code>{activeSnippet}</code>
           </pre>
 
-          {/* Secondary specs collapsed behind native <details> per content-first-noise-reduction */}
-          <details className="mwg-details group rounded-input border border-rule overflow-hidden">
-            <summary className="px-4 py-3 text-xs font-semibold text-ink bg-paper-2 flex items-center justify-between cursor-pointer select-none">
+          <details className="mwg-details group bento-tile overflow-hidden">
+            <summary className="px-4 py-3 text-xs font-semibold text-ink flex items-center justify-between cursor-pointer select-none">
               <span>Spark Limits</span>
               <ChevronDown
                 className="w-4 h-4 text-muted transition-transform duration-150 group-open:rotate-180"
                 aria-hidden="true"
               />
             </summary>
-            <div className="divide-y divide-rule text-xs text-ink-2 tabular-nums">
+            <div className="divide-y divide-rule border-t border-rule text-xs text-ink-2 font-outlier tabular-nums">
               <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-                <span className="text-muted">Max file</span>
-                <span className="tabular-nums">10 MB (14 × 768 KiB)</span>
+                <span className="text-muted font-sans">Max file</span>
+                <span>10 MB (14 × 768 KiB)</span>
               </div>
               <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-                <span className="text-muted">Thumbnail</span>
-                <span className="tabular-nums">JPEG up to 640 px, 150 KB</span>
+                <span className="text-muted font-sans">Thumbnail</span>
+                <span>JPEG up to 640 px, 150 KB</span>
               </div>
               <div className="px-4 py-2.5 flex items-center justify-between gap-4">
-                <span className="text-muted">Daily quota</span>
-                <span className="tabular-nums">20k writes, 50k reads, 1 GiB</span>
+                <span className="text-muted font-sans">Daily quota</span>
+                <span>20k writes, 50k reads, 1 GiB</span>
               </div>
             </div>
           </details>

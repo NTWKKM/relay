@@ -21,6 +21,8 @@ export interface DropItem {
   isCode?: boolean;
   /** Cloud only: true when this drop's bytes are recorded in /stats/storage (absent on legacy drops). */
   counted?: boolean;
+  /** Optional shared ID grouping >= 2 files sent together as one batch card. */
+  batchId?: string;
   createdAtMs: number;
   /** True when stored only in localStorage demo mode (no public cloud URL) */
   isLocalOnly?: boolean;

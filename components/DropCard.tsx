@@ -36,7 +36,7 @@ import {
   parseTextSegments,
 } from '@/lib/drop-utils';
 import type { DropItem } from '@/lib/types';
-import { EASE_STREAM, RELAY_BURST } from '@/lib/relay-motion';
+import { BENTO_SPRING, EASE_STREAM, RELAY_SEND } from '@/lib/relay-motion';
 
 interface DropCardProps {
   ref?: React.Ref<HTMLElement>;
@@ -137,10 +137,8 @@ export function DropCard({
   }
 
   const shouldAnimateCatch = isJustRelayed && !prefersReducedMotion;
-  // Catch at impact measured from burst start; a card mounted mid-burst only
-  // waits for the remainder, and one mounted after impact does not wait.
-  const elapsedAtMount = Math.max(0, mountedAt - relayStartedAt) / 1000;
-  const catchAt = Math.max(0, RELAY_BURST.landAt + 0.06 - elapsedAtMount);
+  void mountedAt;
+  void relayStartedAt;
 
   return (
     <motion.article
@@ -148,48 +146,49 @@ export function DropCard({
       layout="position"
       initial={
         shouldAnimateCatch
-          ? { opacity: 0, y: 10, scale: 0.985 }
-          : { opacity: 0, y: 8 }
+          ? { opacity: 0, y: -8, scale: 0.985 }
+          : { opacity: 0, y: 6 }
       }
-      animate={{ opacity: deleting ? 0.55 : 1, y: 0, scale: 1 }}
+      animate={{ opacity: deleting ? 0.5 : 1, y: 0, scale: 1 }}
       exit={
         prefersReducedMotion
-          ? { opacity: 0, transition: { duration: 0.2 } }
+          ? { opacity: 0, transition: { duration: 0.16 } }
           : {
               opacity: 0,
-              y: 12,
-              scale: 0.97,
-              transition: { duration: 0.3, ease: [0.7, 0, 0.84, 0] },
+              y: 8,
+              scale: 0.975,
+              transition: { duration: 0.2, ease: [0.7, 0, 0.84, 0] },
             }
       }
       transition={
         shouldAnimateCatch
-          ? { type: 'spring', stiffness: 260, damping: 24, delay: catchAt }
-          : { duration: 0.3, ease: EASE_STREAM }
+          ? BENTO_SPRING
+          : { duration: RELAY_SEND.enterDuration, ease: EASE_STREAM }
       }
       data-testid="drop-card"
       data-drop-type={item.type}
-      className="relative group rounded-card coral-stock coral-stock-interactive px-4 sm:px-5 py-4 space-y-3 origin-top"
+      className="relative group rounded-bento bento-card bento-card-interactive px-4 sm:px-5 py-4 space-y-3 origin-top"
     >
       {shouldAnimateCatch && (
         <motion.div
           aria-hidden="true"
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 0] }}
-          transition={{ duration: 0.9, delay: catchAt, times: [0, 0.2, 1], ease: 'easeOut' }}
-          className="pointer-events-none absolute inset-0 rounded-card border border-water-crest"
+          transition={{ duration: 0.75, times: [0, 0.2, 1], ease: 'easeOut' }}
+          className="pointer-events-none absolute inset-0 rounded-bento ring-2 ring-accent/55"
         />
       )}
-      {/* Whisper-quiet metadata + minimal action cluster */}
+
+      {/* Bento Card Header: Type Pill + Metadata + Action Cluster */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3 text-xs text-muted tabular-nums min-w-0 whitespace-nowrap">
-          <span className="font-medium text-ink-2 capitalize">
+        <div className="flex items-center gap-2 text-xs text-muted tabular-nums min-w-0 whitespace-nowrap">
+          <span className="inline-flex items-center h-6 px-2.5 rounded-pill bg-paper-2 border border-rule text-[11px] font-semibold text-ink-2 capitalize">
             {item.type === 'text' && isCode ? 'Code' : fileExt || item.type}
           </span>
           {item.fileSize !== undefined && (
-            <span className="tabular-nums">{formatBytes(item.fileSize)}</span>
+            <span className="font-outlier text-[11px] tabular-nums">{formatBytes(item.fileSize)}</span>
           )}
-          <span>{formatRelativeTime(item.createdAtMs)}</span>
+          <span className="text-[11px]">{formatRelativeTime(item.createdAtMs)}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -201,7 +200,7 @@ export function DropCard({
                   onClick={() => onOpenPreview(item)}
                   aria-label={`Preview HTML "${itemDescriptor}"`}
                   title="Preview HTML"
-                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                 >
                   <Play className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -217,10 +216,10 @@ export function DropCard({
                     : `Switch "${itemDescriptor}" to code`
                 }
                 title={isCode ? 'Plain text' : 'Code format'}
-                className={`h-9 w-9 sm:h-8 sm:w-8 rounded-input active:translate-y-px transition-colors flex items-center justify-center cursor-pointer ${
+                className={`h-9 w-9 sm:h-8 sm:w-8 rounded-input active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
                   isCode
-                    ? 'bg-paper-2 text-accent-2'
-                    : 'text-muted hover:text-ink hover:bg-paper-2 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                    ? 'bg-accent/12 text-accent border border-accent/25'
+                    : 'text-muted hover:text-ink hover:bg-paper-2 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
                 }`}
               >
                 <Code2 className="w-4 h-4" aria-hidden="true" />
@@ -230,14 +229,14 @@ export function DropCard({
                 type="button"
                 onClick={handleCopyText}
                 aria-label={`Copy text "${itemDescriptor}"`}
-                className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {copiedLabel ? (
-                  <Check className="w-3.5 h-3.5 text-paid" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span className={copiedLabel ? 'text-paid' : ''}>
+                <span className={copiedLabel ? 'text-success font-semibold' : ''}>
                   {copiedLabel || 'Copy'}
                 </span>
               </button>
@@ -250,14 +249,14 @@ export function DropCard({
                 type="button"
                 onClick={handleCopyImage}
                 aria-label={`Copy image "${itemDescriptor}"`}
-                className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {copiedLabel ? (
-                  <Check className="w-3.5 h-3.5 text-paid" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span className={copiedLabel ? 'text-paid' : ''}>
+                <span className={copiedLabel ? 'text-success font-semibold' : ''}>
                   {copiedLabel || 'Copy'}
                 </span>
               </button>
@@ -267,7 +266,7 @@ export function DropCard({
                 onClick={handleDownload}
                 aria-label={`Download image "${itemDescriptor}"`}
                 title="Download"
-                className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -285,7 +284,7 @@ export function DropCard({
                   }}
                   aria-label={`Open video "${itemDescriptor}" in theater view`}
                   title="Theater view"
-                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                 >
                   <Maximize2 className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -301,7 +300,7 @@ export function DropCard({
                         : `Download file "${itemDescriptor}"`
                   }
                   aria-busy={downloadLabel === '…' || undefined}
-                  className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className={downloadLabel === 'Failed' ? 'text-error' : ''}>
@@ -315,7 +314,7 @@ export function DropCard({
                   type="button"
                   onClick={() => onOpenPreview(item)}
                   aria-label={`Preview HTML "${itemDescriptor}"`}
-                  className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Preview</span>
@@ -339,12 +338,12 @@ export function DropCard({
                         ? 'Downloading…'
                         : 'Download'
                   }
-                  className={`h-9 sm:h-8 rounded-input active:translate-y-px transition-colors flex items-center justify-center cursor-pointer whitespace-nowrap ${
+                  className={`h-9 sm:h-8 rounded-input active:scale-95 transition-all flex items-center justify-center cursor-pointer whitespace-nowrap ${
                     downloadLabel
-                      ? `px-2 gap-1.5 text-xs font-medium bg-paper-2 ${
+                      ? `px-2.5 gap-1.5 text-xs font-medium bg-paper-2 ${
                           downloadLabel === 'Failed' ? 'text-error' : 'text-ink'
                         }`
-                      : 'w-9 sm:w-8 text-muted hover:text-ink hover:bg-paper-2 sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                      : 'w-9 sm:w-8 text-muted hover:text-ink hover:bg-paper-2 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
                   }`}
                 >
                   <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -356,7 +355,7 @@ export function DropCard({
                 type="button"
                 onClick={handleDownload}
                 aria-label={`Download file "${itemDescriptor}"`}
-                className="coral-btn-secondary h-9 sm:h-8 px-2.5 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="bento-btn-secondary h-9 sm:h-8 px-3 rounded-input text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{downloadLabel || 'Download'}</span>
@@ -369,7 +368,7 @@ export function DropCard({
             onClick={() => onOpenQr(item)}
             aria-label={`Show QR code for "${itemDescriptor}"`}
             title="QR"
-            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:translate-y-px transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-ink hover:bg-paper-2 active:scale-95 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
             <QrCode className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -380,7 +379,7 @@ export function DropCard({
             disabled={deleting}
             aria-label={`Delete "${itemDescriptor}"`}
             title="Delete"
-            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-error hover:bg-paper-2 active:translate-y-px disabled:opacity-40 transition-colors flex items-center justify-center cursor-pointer sm:opacity-70 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="h-9 w-9 sm:h-8 sm:w-8 rounded-input text-muted hover:text-error hover:bg-error/10 active:scale-95 disabled:opacity-40 transition-all flex items-center justify-center cursor-pointer sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -392,7 +391,7 @@ export function DropCard({
         <div
           className={
             isCode
-              ? 'rounded-input bg-paper-2 border border-rule px-3.5 py-3 overflow-x-auto'
+              ? 'bento-tile px-3.5 py-3 overflow-x-auto'
               : ''
           }
         >
@@ -409,7 +408,7 @@ export function DropCard({
                     href={seg.value}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-accent-2 hover:opacity-80 underline underline-offset-4 decoration-accent-2/40 inline-flex items-baseline gap-1 [overflow-wrap:anywhere]"
+                    className="text-accent hover:opacity-80 underline underline-offset-4 decoration-accent/40 inline-flex items-baseline gap-1 [overflow-wrap:anywhere]"
                   >
                     <span>{seg.value}</span>
                     <ExternalLink className="w-3 h-3 inline shrink-0 self-center" aria-hidden="true" />
@@ -430,7 +429,7 @@ export function DropCard({
               type="button"
               onClick={() => onOpenImage(item)}
               aria-label={`View full size image "${item.fileName || 'Image'}"`}
-              className="block max-w-full rounded-input overflow-hidden border border-rule hover:border-rule-2 bg-paper-2 cursor-zoom-in transition-colors"
+              className="block max-w-full rounded-tile overflow-hidden border border-rule hover:border-rule-2 bg-paper-2 cursor-zoom-in transition-colors"
             >
               <img
                 src={imageSrc}
@@ -441,14 +440,14 @@ export function DropCard({
               />
             </button>
           ) : (
-            <div className="rounded-input border border-rule bg-paper-2 px-4 py-8 flex flex-col items-center justify-center gap-2 text-muted">
+            <div className="bento-tile px-4 py-8 flex flex-col items-center justify-center gap-2 text-muted">
               <FileImage className="w-5 h-5" aria-hidden="true" />
               <span className="text-xs">Preview unavailable</span>
             </div>
           )}
 
           {item.fileName && (
-            <p className="text-xs text-muted truncate">
+            <p className="text-xs font-outlier text-muted truncate">
               {item.fileName}
             </p>
           )}
@@ -460,7 +459,7 @@ export function DropCard({
           <div className="space-y-2">
             <InlineVideoPlayer item={item} pauseSignal={videoPauseSignal} />
             {item.fileName && (
-              <p className="text-xs text-muted truncate">
+              <p className="text-xs font-outlier text-muted truncate">
                 {item.fileName}
               </p>
             )}
@@ -470,9 +469,9 @@ export function DropCard({
             type="button"
             onClick={() => onOpenPreview(item)}
             aria-label={`Preview HTML "${item.fileName || 'Untitled file'}"`}
-            className="w-full flex items-center gap-3.5 rounded-input p-1.5 -m-1.5 text-left hover:bg-paper-2/70 active:translate-y-px transition-colors cursor-pointer"
+            className="w-full bento-tile p-3 flex items-center gap-3.5 text-left hover:border-rule-2 active:scale-[0.995] transition-all cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
+            <div className="w-10 h-10 rounded-input bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0">
               <FileTypeIcon fileName={item.fileName} mimeType={item.mimeType} />
             </div>
             <p className="text-sm font-medium text-ink break-words min-w-0">
@@ -480,8 +479,8 @@ export function DropCard({
             </p>
           </button>
         ) : (
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-input bg-paper-2 border border-rule flex items-center justify-center text-accent-2 shrink-0">
+          <div className="bento-tile p-3 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-input bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0">
               <FileTypeIcon fileName={item.fileName} mimeType={item.mimeType} />
             </div>
             <p className="text-sm font-medium text-ink break-words min-w-0">
