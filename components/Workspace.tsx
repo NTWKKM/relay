@@ -439,10 +439,13 @@ export function Workspace({ forceLocalDemo = false }: WorkspaceProps) {
       }
 
       const targetIds = new Set(batchItems.map((it) => it.id));
-      const next = getLocalDemoSnapshot().filter((it) => !targetIds.has(it.id));
-      const saved = saveLocalDemoItems(next);
-      if (!saved.ok) {
-        throw new Error(saved.error ?? 'Failed to delete batch.');
+      const persisted = getLocalDemoSnapshot();
+      const next = persisted.filter((it) => !targetIds.has(it.id));
+      if (next.length !== persisted.length) {
+        const saved = saveLocalDemoItems(next);
+        if (!saved.ok) {
+          throw new Error(saved.error ?? 'Failed to delete batch.');
+        }
       }
       setSessionLargeLocalItems((prev) => {
         for (const it of prev) {
